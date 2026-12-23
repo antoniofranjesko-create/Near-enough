@@ -18,7 +18,7 @@ const chips = n => n + (n === 1 ? ' chip' : ' chips');
 function newGame(seats, opts) {
   const g = {
     players: seats.map(s => ({ id: s.id, name: s.name, bot: !!s.bot, chips: cfg.startingChips, hand: [], folded: false, put: 0 })),
-    round: 0, rounds: cfg.rounds, dealer: rint(seats.length), carry: 0, pot: 0, bank: 0,
+    maxBet: opts && opts.maxBet != null ? opts.maxBet : cfg.maxBet, round: 0, rounds: cfg.rounds, dealer: rint(seats.length), carry: 0, pot: 0, bank: 0,
     mysteryDeck: (opts && opts.mystery) ? opts.mystery.map(id => cfg.mystery.find(m => m.id === id)) : shuffle(cfg.mystery.slice()),
     feed: [], records: [], phase: 'new', result: null,
   };
@@ -30,7 +30,7 @@ const live = g => g.players.filter(p => !p.folded);
 const byId = (g, id) => g.players.find(p => p.id === id);
 const seat = (g, p) => g.players.indexOf(p);
 const mods = g => g.mystery.mods;
-const say = (g, t) => { g.feed.push(t); if (g.feed.length > 60) g.feed.shift(); };
+const say = (g, t, more) => { g.feed.push(Object.assign({ r: g.round, p: g.phase, t }, more)); };   // the whole game, for the feed
 // seats in order, starting to the dealer's left
 const order = g => g.players.map((_, i) => g.players[(g.dealer + 1 + i) % N(g)]);
 // every card a player may use, the shared card included
@@ -43,10 +43,11 @@ function startRound(g) {
   g.shared = null; g.result = null; g.bid = null; g.offers = []; g.turn = null; g.secondDone = false;
   g.pot = g.carry; g.carry = 0;
   const m = mods(g);
-  g.rec = { round: g.round, mystery: g.mystery.name, bets: [], submissions: [] };
+  g.big = g.mystery.blind > 1; g.first = null;
+  g.rec = { round: g.round, mystery: g.mystery.name, blind: g.mystery.blind, bets: [], submissions: [] };
   for (const p of g.players) {
-    Object.assign(p, { hand: [], folded: false, put: 0, acted: false, sub: null, done: false, passId: null, backed: undefined, passedBid: false });
-    const b = Math.min(p.chips, g.mystery.blind); p.chips -= b; g.pot += b;
+    Object.assign(p, { hand: [], folded: false, put: 0, acted: false, sub: null, done: false, passId: null, backed: undefined, passedBid: false, paid: 0, choice: null, sat: false, last: null, raised: false });
+    if (!g.big) payBlind(g, p);
     deal(g, p, cfg.firstDeal);
   }
   const max = m.targetMax || cfg.targetMax, T = [cfg.targetMin + rint(max - cfg.targetMin + 1)];
@@ -54,17 +55,34 @@ function startRound(g) {
   g.targets = T; g.suit = cfg.suits[rint(4)];
   g.rec.targets = T; g.rec.suit = g.suit;
   g.phase = 'intro';
-  say(g, 'Round ' + g.round + ': ' + g.mystery.name + '. Everyone pays ' + chips(g.mystery.blind) + '.');
+  say(g, 'Round ' + g.round + ': ' + g.mystery.name + '. ' + (g.big ? 'Big blind: ' + chips(g.mystery.blind) + ' to play.' : 'Small blind: everyone pays ' + chips(g.mystery.blind) + '.') + ' Target ' + g.targets.join(' or ') + ' ' + { S: '♠', H: '♥', D: '♦', C: '♣' }[g.suit] + '.', { k: 'round' });
 }
+// Nobody is ever knocked out: if you can't cover the blind, the bank pays the rest.
+function payBlind(g, p) {
+  const b = g.mystery.blind, own = Math.min(p.chips, b);
+  p.chips -= own; g.bank += b - own; g.pot += b; p.paid += b;
+}
+// Big blind rounds: see 3 cards and the target, then pay to play or sit out for free.
+function choose(g, p, play) { if (g.phase === 'intro' && g.big) p.choice = !!play; }
 function afterIntro(g) {
-  if (mods(g).auction) { g.phase = 'auction'; g.turn = order(g)[0].id; }
+  if (g.phase !== 'intro') return;
+  if (g.big) {
+    for (const p of g.players) if (p.choice) payBlind(g, p); else { p.folded = true; p.sat = true; }
+    const inn = live(g);
+    say(g, inn.length ? inn.map(p => p.name).join(', ') + (inn.length > 1 ? ' pay ' : ' pays ') + 'the big blind.' : 'Everyone sat out.');
+    g.rec.satOut = g.players.filter(p => p.sat).map(p => p.name);
+    if (!inn.length) return nobodyPlays(g);
+    if (inn.length === 1) return winByFolding(g, 'Nobody else paid the big blind');
+  }
+  if (mods(g).auction) { g.phase = 'auction'; g.turn = order(g).find(p => !p.folded).id; g.first = g.turn; }
   else startBetting(g, 'bet');
 }
 
 // ---------- betting ----------
 function startBetting(g, phase) {
   g.phase = phase; g.toMatch = 0; g.turn = null;
-  for (const p of g.players) { p.put = 0; p.acted = false; }
+  for (const p of g.players) { p.put = 0; p.acted = false; p.last = null; p.raised = false; }
+  g.first = (order(g).find(p => !p.folded && p.chips > 0) || {}).id || null;
   nextBettor(g, order(g)[N(g) - 1]);
 }
 function nextBettor(g, from) {
@@ -82,18 +100,24 @@ function nextBettor(g, from) {
 function betOptions(g, p) {
   const owe = Math.max(0, g.toMatch - p.put), o = [];
   if (owe) o.push('fold', 'call'); else o.push('check');
-  if (g.toMatch < cfg.maxBet && p.chips >= owe + 1 && live(g).some(q => q !== p && q.chips > 0)) o.push('raise');
+  if (raiseMax(g, p) > g.toMatch) o.push('raise');
   return o;
 }
-function bet(g, p, what) {
+// The most this player can bet up to: the table limit, their own chips, and what anyone else could still match.
+function raiseMax(g, p) {
+  const others = Math.max(0, ...live(g).filter(q => q !== p).map(q => q.chips ? q.put + q.chips : 0));
+  return Math.min(g.maxBet || Infinity, p.put + p.chips, others);
+}
+function bet(g, p, what, to) {
   if (!['bet', 'bet2'].includes(g.phase) || g.turn !== p.id) return 'It isn’t your turn';
   if (!betOptions(g, p).includes(what)) return 'You can’t do that now';
-  const pay = n => { n = Math.min(n, p.chips); p.chips -= n; p.put += n; g.pot += n; return n; };
+  if (what === 'raise' && (!Number.isInteger(to) || to <= g.toMatch || to > raiseMax(g, p))) return 'Bet from ' + (g.toMatch + 1) + ' to ' + raiseMax(g, p);
+  const pay = n => { n = Math.min(n, p.chips); p.chips -= n; p.put += n; p.paid += n; g.pot += n; return n; };
   p.acted = true;
-  if (what === 'fold') { p.folded = true; say(g, p.name + ' folds.'); }
-  if (what === 'check') say(g, p.name + ' checks.');
-  if (what === 'call') { const n = pay(g.toMatch - p.put); say(g, p.name + ' calls with ' + chips(n) + '.'); }
-  if (what === 'raise') { const first = !g.toMatch; g.toMatch++; pay(g.toMatch - p.put); say(g, p.name + (first ? ' bets 1 chip.' : ' raises to ' + g.toMatch + '.')); }
+  if (what === 'fold') { p.folded = true; p.last = 'Folded'; say(g, p.name + ' folds.'); }
+  if (what === 'check') { p.last = 'Checked'; say(g, p.name + ' checks.'); }
+  if (what === 'call') { const n = pay(g.toMatch - p.put); p.last = p.chips ? 'Called' : 'All in'; say(g, p.name + (p.chips ? ' calls with ' : ' goes all in with ') + chips(n) + '.'); }
+  if (what === 'raise') { const first = !g.toMatch; g.toMatch = to; pay(to - p.put); p.raised = true; p.last = p.chips ? (first ? 'Bet ' : 'Raised to ') + to : 'All in'; say(g, p.name + (first ? ' bets ' + chips(to) : ' raises to ' + to) + (p.chips ? '.' : ' and is all in.')); }
   g.rec.bets.push({ phase: g.phase, player: p.name, bot: p.bot, action: what, put: p.put });
   nextBettor(g, p);
   return null;
@@ -105,26 +129,34 @@ function endBetting(g) {
   if (mods(g).callIt) { g.phase = 'callit'; g.backN = live(g).length; return nextBacker(g, order(g)[N(g) - 1]); }
   secondDeal(g);
 }
-function winByFolding(g) {
+function winByFolding(g, why) {
+  why = why || 'Everyone else folded';
   const w = live(g)[0], pot = g.pot; w.chips += pot; g.pot = 0;
-  g.result = { type: 'fold', winners: [w.id], pot, rows: [], notes: [], decided: 'Everyone else folded' };
-  finish(g); say(g, w.name + ' takes ' + chips(pot) + '. Everyone else folded.');
+  g.result = { type: 'fold', winners: [w.id], wins: { [w.id]: pot }, pot, rows: [], notes: [], decided: why };
+  say(g, w.name + ' wins ' + chips(pot) + '. ' + why + '.', { k: 'win' }); finish(g);
+}
+function nobodyPlays(g) {
+  const pot = g.pot, notes = []; g.pot = 0;
+  if (pot && g.round < g.rounds) { g.carry += pot; notes.push('The pot carries over to the next round.'); }
+  else if (pot) { share(g, g.players.map(p => p.id), pot); notes.push('The pot is shared by everyone.'); }
+  g.result = { type: 'none', winners: [], wins: {}, pot, rows: [], notes, decided: 'Everyone sat out' };
+  finish(g);
 }
 
 // ---------- auction ----------
 function bidMax(g) { return g.bid ? g.bid.value - 1 : 500; }
 function bid(g, p, value) {
   if (g.phase !== 'auction' || g.turn !== p.id) return 'It isn’t your turn';
-  if (value === null) { p.passedBid = true; say(g, p.name + ' passes.'); }
+  if (value === null) { p.passedBid = true; p.last = 'Passed'; say(g, p.name + ' passes.'); }
   else {
     if (!Number.isInteger(value) || value < 0 || value > bidMax(g)) return 'Bid a whole number from 0 to ' + bidMax(g);
-    g.bid = { by: p.id, value }; say(g, p.name + (value ? ' bids within ' + value + '.' : ' bids exact!'));
+    g.bid = { by: p.id, value }; p.last = value ? 'Within ' + value : 'Exact'; say(g, p.name + (value ? ' bids within ' + value + '.' : ' bids exact!'));
   }
   g.rec.bets.push({ phase: 'auction', player: p.name, bot: p.bot, action: value === null ? 'pass' : 'bid', value });
   if (g.bid && g.bid.value === 0) { secondDeal(g); return null; }
   for (let i = 1; i <= N(g); i++) {
     const q = g.players[(seat(g, p) + i) % N(g)];
-    if (q.passedBid || (g.bid && g.bid.by === q.id)) continue;
+    if (q.folded || q.passedBid || (g.bid && g.bid.by === q.id)) continue;
     g.turn = q.id; return null;
   }
   secondDeal(g); return null;
@@ -232,52 +264,76 @@ function endSolve(g) {
 // ---------- reveal ----------
 const TIER = ['Won on distance', 'Won on cards used', 'Won on combo', 'Won on target suit'];
 function share(g, ids, amount) {         // equal split; odd chips carry on, or go left of the dealer in the last round
-  const each = Math.floor(amount / ids.length); let odd = amount - each * ids.length;
-  for (const id of ids) byId(g, id).chips += each;
+  const each = Math.floor(amount / ids.length), got = new Map(ids.map(id => [id, each])); let odd = amount - each * ids.length;
   if (g.round < g.rounds) g.carry += odd;
-  else for (const p of order(g)) if (odd && ids.includes(p.id)) { p.chips++; odd--; }
-  return each;
+  else for (const p of order(g)) if (odd && ids.includes(p.id)) { got.set(p.id, each + 1); odd--; }
+  for (const [id, n] of got) byId(g, id).chips += n;
+  return got;
+}
+// You can only win from each player as much as you put in yourself. Works from the blind upwards;
+// the main pot also holds anything carried over.
+function sidePots(g, good) {
+  const inn = live(g), levels = [...new Set(inn.map(p => p.paid))].sort((a, b) => a - b), pots = []; let done = 0, left = g.pot;
+  levels.forEach((lv, i) => {
+    let amount = i === levels.length - 1 ? left : g.players.reduce((s, p) => s + Math.min(p.paid, lv) - Math.min(p.paid, done), 0);
+    if (i === 0 && levels.length > 1) amount += g.pot - g.players.reduce((s, p) => s + p.paid, 0);
+    left -= amount; done = lv; if (!amount) return;
+    const can = inn.filter(p => p.paid >= lv);
+    // the top layer with one player in it and nobody else's chips is an unmatched bet
+    if (i && can.length === 1 && g.players.every(p => p === can[0] || p.paid <= levels[i - 1])) return pots.push({ amount, back: can[0], who: [] });
+    const ok = good.filter(p => can.includes(p)), who = ok.filter(p => C.cmp(p.sub.key, ok[0].sub.key) === 0), last = pots[pots.length - 1];
+    if (last && last.who.length === who.length && who.every(p => last.who.includes(p))) last.amount += amount; else pots.push({ amount, who });
+  });
+  return pots;
 }
 function reveal(g) {
   const m = mods(g), notes = [];
   const inn = solvers(g), good = inn.filter(p => p.sub).sort((a, b) => C.cmp(a.sub.key, b.sub.key));
   const winners = good.filter(p => C.cmp(p.sub.key, good[0].sub.key) === 0);
-  let result = { type: 'show', winners: [], decided: '', notes };
+  const result = { type: 'show', winners: [], wins: {}, decided: '', notes, pot: 0 };
+  let main = [];                          // who takes the main pot
   if (m.auction && g.bid) {
     const p = inn[0], ok = p.sub && p.sub.key[0] <= g.bid.value, want = g.bid.value ? 'within ' + g.bid.value : 'exact';
-    const others = g.players.filter(q => q !== p);
-    result.winners = ok ? [p.id] : others.map(q => q.id);
+    main = ok ? [p] : live(g).filter(q => q !== p);
     result.decided = ok ? p.name + ' bid ' + want + ' and made it' : p.name + ' bid ' + want + ' and missed';
     if (!ok) result.auctionFail = true;
-  } else if (winners.length) {
-    result.winners = winners.map(p => p.id);
-    if (good.length === 1) result.decided = 'The only answer';
+  } else {
+    main = winners;
+    if (!winners.length) result.decided = 'Nobody had an answer';
+    else if (good.length === 1) result.decided = 'The only answer';
     else if (winners.length > 1) result.decided = 'Level on everything: split pot';
     else { const a = good[0].sub.key, b = good[1].sub.key; result.decided = TIER[a.findIndex((x, i) => x !== b[i])]; }
-  } else result.decided = 'Nobody had an answer';
+  }
 
   // failed backers pay the pot before it is shared
   if (m.callIt) for (const p of g.players) if (p.backed) {
     const t = byId(g, p.backed);
-    if (result.winners.includes(p.backed)) { p.chips += g.backN; g.bank += g.backN - 1; notes.push(p.name + ' backed ' + t.name + ' and collects ' + chips(g.backN) + '.'); }
+    if (main.some(w => w.id === p.backed)) { p.chips += g.backN; g.bank += g.backN - 1; notes.push(p.name + ' backed ' + t.name + ' and collects ' + chips(g.backN) + '.'); }
     else { g.pot++; notes.push(p.name + ' backed ' + t.name + '. That chip goes in the pot.'); }
   }
   result.pot = g.pot;
-  if (result.winners.length) result.each = share(g, result.winners, g.pot);
-  else if (g.round < g.rounds) { g.carry += g.pot; notes.push('The pot carries over to the next round.'); }
-  else { result.each = share(g, live(g).map(p => p.id), g.pot); notes.push('The pot is split between everyone still in.'); }
+  for (const pot of m.auction ? [{ amount: g.pot, who: main }] : sidePots(g, good)) {
+    if (pot.back) { pot.back.chips += pot.amount; result.pot -= pot.amount; notes.push(chips(pot.amount) + (pot.amount === 1 ? ' goes' : ' go') + ' back to ' + pot.back.name + ', because nobody could match it.'); }
+    else if (pot.who.length) for (const [id, n] of share(g, pot.who.map(p => p.id), pot.amount)) result.wins[id] = (result.wins[id] || 0) + n;
+    else if (g.round < g.rounds) { g.carry += pot.amount; notes.push('The pot carries over to the next round.'); }
+    else { for (const [id, n] of share(g, live(g).map(p => p.id), pot.amount)) result.wins[id] = (result.wins[id] || 0) + n; notes.push('The pot is split between everyone still in.'); }
+  }
   g.pot = 0;
+  result.winners = main.map(p => p.id);
+  for (const id of Object.keys(result.wins)) if (winners.length && !m.auction && !result.winners.includes(id)) notes.push(byId(g, id).name + ' wins a side pot of ' + chips(result.wins[id]) + ', because ' + winners.map(p => p.name).join(' and ') + ' had fewer chips in.');
   if (!result.auctionFail) for (const id of result.winners) {
     const p = byId(g, id); if (!p.sub) continue;
-    if (m.suitFinish && p.sub.used.find(c => c.id === p.sub.last).s === g.suit) { p.chips += m.suitFinish; g.bank += m.suitFinish; notes.push(p.name + ' finished on the target’s suit: +' + chips(m.suitFinish) + '.'); }
     if (m.flushBonus && C.combo(p.sub.used) >= 2) { p.chips += m.flushBonus; g.bank += m.flushBonus; notes.push(p.name + ' won with a ' + C.COMBO[C.combo(p.sub.used)].toLowerCase() + ': +' + chips(m.flushBonus) + '.'); }
   }
-  if (g.carry && result.winners.length) notes.push(chips(g.carry) + ' left over go into the next pot.');
+  if (g.carry && result.winners.length) notes.push(chips(g.carry) + ' left over ' + (g.carry === 1 ? 'goes' : 'go') + ' into the next pot.');
   result.rows = good.concat(inn.filter(p => !p.sub)).map(p => p.sub
-    ? { id: p.id, tree: p.sub.tree, text: p.sub.text, value: p.sub.value, used: p.sub.used, distance: p.sub.key[0], cards: p.sub.used.length, combo: C.combo(p.sub.used), suited: -p.sub.key[3] }
-    : { id: p.id, none: true });
+    ? { id: p.id, hand: holding(g, p), text: p.sub.text, value: p.sub.value, used: p.sub.used, distance: p.sub.key[0], cards: p.sub.used.length, combo: C.combo(p.sub.used), suited: -p.sub.key[3] }
+    : { id: p.id, none: true, hand: holding(g, p) });
+  for (const r of result.rows) say(g, byId(g, r.id).name + (r.none ? ' has no answer.' : ': ' + r.text + (r.text === String(r.value) ? '' : ' = ' + r.value) + ', ' + (r.distance ? r.distance + ' away' : 'exact') + '. ' + r.cards + (r.cards === 1 ? ' card' : ' cards') + (r.combo ? ', ' + C.COMBO[r.combo].toLowerCase() : '') + '.'), { k: 'show', hand: r.hand, used: r.none ? [] : r.used.map(c => c.id) });
   g.result = result; finish(g);
-  say(g, result.winners.length ? result.winners.map(id => byId(g, id).name).join(' and ') + (result.winners.length > 1 ? ' share ' : ' takes ') + chips(result.pot) + '. ' + result.decided + '.' : cap(result.decided) + '.');
+  const got = Object.entries(result.wins).map(([id, n]) => byId(g, id).name + ' wins ' + chips(n) + '.');
+  say(g, (got.join(' ') + ' ' + cap(result.decided) + '.').trim(), { k: 'win' });
+  for (const n of notes) say(g, n);
 }
 function finish(g) {
   const r = g.result;
@@ -305,4 +361,4 @@ function timeUp(g) {
   else if (g.phase === 'solve') endSolve(g);
 }
 
-module.exports = { newGame, byId, live, holding, solvers, mods, betOptions, bidMax, solveSeconds, afterIntro, bet, bid, back, choosePass, offer, reply, accept, submit, setDone, dealLate, endSolve, next, timeUp, cfg };
+module.exports = { newGame, order, say, choose, raiseMax, byId, live, holding, solvers, mods, betOptions, bidMax, solveSeconds, afterIntro, bet, bid, back, choosePass, offer, reply, accept, submit, setDone, dealLate, endSolve, next, timeUp, cfg };

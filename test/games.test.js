@@ -4,7 +4,7 @@ const assert = require('assert'), G = require('../game/engine'), B = require('..
 const games = +process.argv[2] || 150, seen = {}, decided = {}, acts = {}; let rounds = 0, folds = 0, ins = 0, foldWins = 0;
 const rnd = n => Math.floor(Math.random() * n), total = g => g.players.reduce((s, p) => s + p.chips, 0) + g.pot + g.carry;
 for (let i = 0; i < games; i++) {
-  const n = 3 + i % 4, g = G.newGame(Array.from({ length: n }, (_, k) => ({ id: 'p' + k, name: 'P' + k, bot: true })));
+  const n = 3 + i % 4, g = G.newGame(Array.from({ length: n }, (_, k) => ({ id: 'p' + k, name: 'P' + k, bot: true })), { maxBet: G.cfg.maxBets[i % 4] });
   g.players.forEach((p, k) => { p.sharp = k % 2; if (i % 3 === 0) p.chips = rnd(4); });
   const start = total(g) - g.bank; let guard = 0;
   const check = where => {
@@ -18,8 +18,8 @@ for (let i = 0; i < games; i++) {
     const p = g.turn && G.byId(g, g.turn);
     if (p) assert(!(g.phase.startsWith('bet') && p.folded));
     if (Math.random() < 0.03 && g.phase !== 'reveal') { G.timeUp(g); continue; }
-    if (g.phase === 'intro') { seen[g.mystery.id] = (seen[g.mystery.id] || 0) + 1; G.afterIntro(g); }
-    else if (g.phase === 'bet' || g.phase === 'bet2') { const a = B.bet(g, p); acts[a] = (acts[a] || 0) + 1; assert.equal(G.bet(g, p, a), null); }
+    if (g.phase === 'intro') { seen[g.mystery.id] = (seen[g.mystery.id] || 0) + 1; if (g.big) for (const q of g.players) G.choose(g, q, B.choose(g, q)); G.afterIntro(g); }
+    else if (g.phase === 'bet' || g.phase === 'bet2') { const a = B.bet(g, p); acts[a.what] = (acts[a.what] || 0) + 1; if (Math.random() < 0.05 && G.raiseMax(g, p) > g.toMatch) { a.what = 'raise'; a.to = G.raiseMax(g, p); } assert.equal(G.bet(g, p, a.what, a.to), null); assert(!g.maxBet || p.put <= g.maxBet); }
     else if (g.phase === 'auction') assert.equal(G.bid(g, p, B.bid(g, p)), null);
     else if (g.phase === 'callit') assert.equal(G.back(g, p, B.back(g, p)), null);
     else if (g.phase === 'pass') { for (const q of G.live(g)) if (g.phase === 'pass') G.choosePass(g, q, B.spare(g, q).id); }
@@ -36,6 +36,6 @@ for (let i = 0; i < games; i++) {
   }
   assert.equal(g.records.length, 6); assert(g.champions.length); assert.equal(g.carry, 0);
 }
-assert.equal(Object.keys(seen).length, 20);
-console.log('games: ' + games + ' finished, ' + rounds + ' rounds, all 20 mystery cards seen, chips always add up');
+assert.equal(Object.keys(seen).length, G.cfg.mystery.length);
+console.log('games: ' + games + ' finished, ' + rounds + ' rounds, all ' + G.cfg.mystery.length + ' mystery cards seen, chips always add up');
 console.log('  bots fold ' + Math.round(100 * folds / ins) + '% of hands; ' + Math.round(100 * foldWins / rounds) + '% of rounds end by folding', acts, decided);

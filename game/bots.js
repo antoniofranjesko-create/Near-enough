@@ -25,13 +25,22 @@ function strength(g, p, samples) {
   }
   return { win: win / samples, dist: dist.sort((x, y) => x - y) };
 }
+// Chance of beating everyone still in, from the chance of beating one of them.
+const field = (g, s) => Math.pow(s, Math.max(1, (G.live(g).length - 1) * 0.8));
+function choose(g, p) {                 // pay the big blind?
+  if (!p.chips) return true;
+  const n = g.players.length, f = Math.pow(strength(g, p, 24).win, Math.max(1, (n - 1) * 0.55));
+  return f > 0.24 || Math.random() < 0.12;
+}
 function bet(g, p) {
-  const o = G.betOptions(g, p), n = G.live(g).length - 1, owe = Math.min(p.chips, Math.max(0, g.toMatch - p.put));
-  const s = g.phase === 'bet2' && !p.sub ? 0 : strength(g, p, 24).win, field = Math.pow(s, Math.max(1, n * 0.8));
-  const bluff = Math.random() < 0.1;
-  if (o.includes('raise') && (s > 0.64 && Math.random() < 0.75 || bluff)) return 'raise';
-  if (!owe) return 'check';
-  return field > owe / (g.pot + owe) * 0.9 || Math.random() < 0.12 ? 'call' : 'fold';
+  const o = G.betOptions(g, p), owe = Math.min(p.chips, Math.max(0, g.toMatch - p.put));
+  const s = g.phase === 'bet2' && !p.sub ? 0 : strength(g, p, 24).win, f = field(g, s), bluff = Math.random() < 0.08;
+  if (o.includes('raise') && !p.raised && (f > 0.42 && Math.random() < 0.8 || bluff)) {
+    const max = G.raiseMax(g, p), size = bluff ? 1 + rnd(3) : Math.max(1, Math.round(g.pot * (0.15 + 0.5 * Math.random()) * Math.min(1, f + 0.2)));
+    return { what: 'raise', to: Math.min(max, g.toMatch + size) };
+  }
+  if (!owe) return { what: 'check' };
+  return { what: f > owe / (g.pot + owe) * 0.95 || Math.random() < 0.08 && owe <= 2 ? 'call' : 'fold' };
 }
 function bid(g, p) {
   const d = strength(g, p, 30).dist, ok = d[Math.floor(d.length * 0.6)], max = G.bidMax(g);
@@ -68,4 +77,4 @@ function solve(g, p) {
   }
   if (r) G.submit(g, p, r.tree);
 }
-module.exports = { bet, bid, back, spare, market, solve };
+module.exports = { choose, bet, bid, back, spare, market, solve };

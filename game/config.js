@@ -9,8 +9,8 @@ module.exports = {
   minCards: 1, maxCards: 5,
   targetMin: 1, targetMax: 555,
   solveSeconds: 90,
-  maxBet: 3,             // chips per player per betting round, blind not included
-  introSeconds: 30,      // time to read the mystery card; ends early when everyone is ready
+  maxBets: [3, 5, 10, 0], maxBet: 0, // most a player can put in per betting round, blind not included; 0 = no limit
+  introSeconds: 45,      // time to read the mystery card; ends early when everyone is ready
   turnSeconds: 60,       // a bet, bid or backing; then check, pass or fold automatically
   passSeconds: 15, marketSeconds: 30, lateSecondsLeft: 30,
 
@@ -30,9 +30,8 @@ module.exports = {
     { id: 'market', name: 'Market', blind: 1, rule: 'After the second deal, trade cards for 30 seconds.', mods: { step: 'market' } },
     { id: 'shared', name: 'Shared card', blind: 1, rule: 'The second deal is 1 card each, plus 1 face-up card everyone can use.', mods: { shared: true } },
     { id: 'late', name: 'Late card', blind: 2, rule: 'Your last card arrives with 30 seconds left.', mods: { late: true } },
-    { id: 'finish', name: 'Suit finish', blind: 1, rule: 'Win with a last card in the target’s suit for 1 extra chip.', mods: { suitFinish: 1 } },
     { id: 'flush', name: 'Flush', blind: 1, rule: 'Win with a flush or suited run for 2 extra chips.', mods: { flushBonus: 2 } },
-    { id: 'auction', name: 'Auction', blind: 2, rule: 'No betting. Bid how close you’ll get. The lowest bidder must do it to win the pot.', mods: { auction: true } },
+    { id: 'auction', name: 'Auction', blind: 2, rule: 'No betting. Bid how close you’ll get. The closest bidder must do it to win the pot.', mods: { auction: true } },
     { id: 'second', name: 'Second bet', blind: 2, rule: 'Bet again after solving, before anyone shows.', mods: { secondBet: true } },
     { id: 'callit', name: 'Call it', blind: 1, rule: 'After betting, put 1 chip on another player to win.', mods: { callIt: true } },
     { id: 'quick', name: 'Quick', blind: 1, rule: 'Only 30 seconds to solve.', mods: { solveSeconds: 30 } },

@@ -7,7 +7,7 @@ Online playtest build. 3 to 6 players, phones or laptops, with computer players 
 ```bash
 npm install
 npm start        # http://localhost:3000
-npm test         # rules and 150 bot games
+npm test         # rules, side pots and 150 bot games
 ```
 
 ## Put it on Render

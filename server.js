@@ -36,22 +36,25 @@ function view(room, seat) {
   const mine = c => ({ id: c.id, v: c.v, s: c.s });
   const v = {
     version: VERSION, code: room.code, you: seat.id, round: g.round, rounds: g.rounds, phase: g.phase, turn: g.turn, pot: g.pot, toMatch: g.toMatch || 0,
+    big: g.big, choice: me.choice, sat: me.sat, maxBet: g.maxBet, first: g.first, order: G.order(g).map(p => p.id),
     mystery: { id: g.mystery.id, name: g.mystery.name, blind: g.mystery.blind, rule: g.mystery.rule, mods: g.mystery.mods },
-    targets: g.targets, suit: g.suit, shared: g.shared && mine(g.shared), feed: g.feed.slice(-12),
+    targets: g.targets, suit: g.suit, shared: g.shared && mine(g.shared), feedAt: seat.fed || 0, feed: g.feed.slice(seat.fed || 0),
     left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null, total: room.total || null,
     dealer: g.players[g.dealer].id, bid: g.bid, lateDue: !!g.lateDue, ready: room.ready.has(seat.id),
-    players: g.players.map(p => { const s = room.seats.find(x => x.id === p.id); return { id: p.id, name: p.name, bot: p.bot, chips: p.chips, folded: p.folded, put: p.put, backed: p.backed || null, passedBid: !!p.passedBid, online: p.bot || !!(s && s.socket) }; }),
+    players: g.players.map(p => { const s = room.seats.find(x => x.id === p.id); return { id: p.id, name: p.name, bot: p.bot, chips: p.chips, folded: p.folded, put: p.put, paid: p.paid, sat: p.sat, last: p.last, backed: p.backed || null, passedBid: !!p.passedBid, online: p.bot || !!(s && s.socket) }; }),
     hand: me.hand.map(mine), handSize: cfg.firstDeal + cfg.secondDeal, got: me.got || null, folded: me.folded, solver: G.solvers(g).includes(me),
     sub: me.sub && { text: me.sub.text, value: me.sub.value, distance: me.sub.key[0], cards: me.sub.used.length }, done: me.done,
-    options: (g.phase === 'bet' || g.phase === 'bet2') && g.turn === me.id ? G.betOptions(g, me) : [],
+    options: (g.phase === 'bet' || g.phase === 'bet2') && g.turn === me.id ? G.betOptions(g, me) : [], raiseMax: (g.phase === 'bet' || g.phase === 'bet2') && g.turn === me.id ? G.raiseMax(g, me) : 0,
     bidMax: g.phase === 'auction' ? G.bidMax(g) : null, passed: !!me.passId,
     result: showing ? g.result : null, champions: g.champions || null, over: g.phase === 'over',
   };
   if (g.phase === 'solve') { const s = G.solvers(g).filter(p => !p.bot); v.doneCount = s.filter(p => p.done).length; v.solverCount = s.length; }
+  if (g.phase === 'intro') v.readyCount = [room.ready.size, humans(room).length];
+  seat.fed = g.feed.length;
   if (g.phase === 'market' && !me.folded) v.offers = g.offers.map(o => ({ from: o.from, card: mine(o.card), mine: o.from === me.id, replies: o.from === me.id ? o.replies.map(r => ({ from: r.from, card: mine(r.card) })) : [], myReply: (o.replies.find(r => r.from === me.id) || { card: {} }).card.id || null }));
   return v;
 }
-function sendRoom(room) { for (const s of humans(room)) s.socket.emit('room', { code: room.code, you: s.id, started: !!room.game, version: VERSION, players: room.seats.map(x => ({ id: x.id, name: x.name, bot: x.bot, online: x.bot || !!x.socket })), min: cfg.minPlayers, max: cfg.maxPlayers }); }
+function sendRoom(room) { for (const s of humans(room)) s.socket.emit('room', { code: room.code, you: s.id, started: !!room.game, version: VERSION, players: room.seats.map(x => ({ id: x.id, name: x.name, bot: x.bot, online: x.bot || !!x.socket })), min: cfg.minPlayers, max: cfg.maxPlayers, maxBet: room.maxBet, maxBets: cfg.maxBets }); }
 function sendState(room) { for (const s of humans(room)) s.socket.emit('state', view(room, s)); }
 
 // ---------- time ----------
@@ -71,7 +74,7 @@ function tick(room, force) {
     clear(room); room.stamp = stamp; room.ready.clear();
     const secs = secondsFor(g);
     room.total = secs ? secs * 1000 : null; room.deadline = secs ? Date.now() + wait(secs * 1000) : null;
-    if (secs) later(room, wait(secs * 1000), () => { if (g.phase === 'reveal') G.next(g); else { if (g.phase === 'solve') botsSolve(room); G.timeUp(g); } tick(room); });
+    if (secs) later(room, wait(secs * 1000), () => { if (g.phase === 'reveal') G.next(g); else { if (g.phase === 'solve') botsSolve(room); botsChoose(g); G.timeUp(g); } tick(room); });
     const turn = g.turn && G.byId(g, g.turn);
     if (turn && turn.bot) later(room, wait(1100 + Math.random() * 1300), () => { botTurn(g, turn); tick(room); });
     if (g.phase === 'pass') for (const p of G.live(g)) if (p.bot) later(room, wait(1500 + Math.random() * 4000), () => { G.choosePass(g, p, B.spare(g, p).id); tick(room); });
@@ -88,8 +91,9 @@ function tick(room, force) {
 function botTurn(g, p) {
   if (g.phase === 'auction') G.bid(g, p, B.bid(g, p));
   else if (g.phase === 'callit') G.back(g, p, B.back(g, p));
-  else G.bet(g, p, B.bet(g, p));
+  else { const b = B.bet(g, p); G.bet(g, p, b.what, b.to); }
 }
+function botsChoose(g) { if (g.phase === 'intro' && g.big) for (const p of g.players) if (p.bot && p.choice === null) G.choose(g, p, B.choose(g, p)); }
 function queueBots(room) { const g = room.game; G.solvers(g).filter(p => p.bot).forEach((p, i) => later(room, wait(1500 + i * 1200), () => { if (!p.sub) B.solve(g, p); })); }
 function botsSolve(room) { const g = room.game; for (const p of G.solvers(g)) if (p.bot && !p.sub && !g.lateDue) B.solve(g, p); }
 function lateCard(room) { G.dealLate(room.game); queueBots(room); sendState(room); }
@@ -100,7 +104,7 @@ function maybeAllDone(room) {
 }
 function maybeAllReady(room) {
   const g = room.game; if (g.phase !== 'intro' && g.phase !== 'reveal') return;
-  if (humans(room).length && humans(room).every(s => room.ready.has(s.id))) { if (g.phase === 'intro') G.afterIntro(g); else G.next(g); }
+  if (humans(room).length && humans(room).every(s => room.ready.has(s.id))) { if (g.phase === 'intro') { botsChoose(g); G.afterIntro(g); } else G.next(g); }
 }
 
 // ---------- rooms ----------
@@ -111,7 +115,8 @@ function addSeat(room, data, socket, bot) {
 function addBot(room) { const free = BOT_NAMES.filter(n => !room.seats.some(s => s.name === n)); addSeat(room, { name: free[crypto.randomInt(free.length)] }, null, true); }
 function start(room) {
   const forced = process.env.MYSTERY && process.env.MYSTERY.split(',');
-  room.game = G.newGame(room.seats, forced ? { mystery: forced } : null);
+  room.game = G.newGame(room.seats, { mystery: forced, maxBet: room.maxBet });
+  for (const s of room.seats) s.fed = 0;
   room.game.players.forEach(p => { p.sharp = Math.random() < 0.5; });
   room.stamp = null; sendRoom(room); tick(room);
 }
@@ -120,10 +125,10 @@ function backToLobby(room) { clear(room); room.stamp = null; room.game = null; r
 io.on('connection', socket => {
   let room = null, seat = null;
   const fail = m => socket.emit('oops', m);
-  const attach = (r, s) => { if (s.socket && s.socket !== socket) { s.socket.emit('replaced'); s.socket.disconnect(true); } room = r; seat = s; s.socket = socket; clearTimeout(r.emptyTimer); clearTimeout(s.dropTimer); };
+  const attach = (r, s) => { if (s.socket && s.socket !== socket) { s.socket.emit('replaced'); s.socket.disconnect(true); } room = r; seat = s; s.socket = socket; s.fed = 0; clearTimeout(r.emptyTimer); clearTimeout(s.dropTimer); };
   const on = (name, fn) => socket.on(name, d => { try { fn(d && typeof d === 'object' ? d : {}); } catch (e) { console.error(name, e); fail('Something went wrong. Try that again.'); } });
 
-  const create = d => { const r = { code: newCode(), seats: [], game: null, timers: [], ready: new Set() }; rooms[r.code] = r; attach(r, addSeat(r, d, socket)); };
+  const create = d => { const r = { code: newCode(), seats: [], game: null, timers: [], ready: new Set(), maxBet: cfg.maxBet }; rooms[r.code] = r; attach(r, addSeat(r, d, socket)); };
   on('create', d => { if (room) return; create(d); sendRoom(room); });
   on('solo', d => { if (room) return; create(d); for (let i = 0; i < 3; i++) addBot(room); start(room); });
   on('join', d => {
@@ -142,12 +147,13 @@ io.on('connection', socket => {
     attach(r, s); sendRoom(r); if (r.game) { const p = r.paused; r.paused = false; tick(r, p); }
   });
   on('addBot', () => { if (room && !room.game && room.seats.length < cfg.maxPlayers) { addBot(room); sendRoom(room); } });
+  on('maxBet', d => { if (room && !room.game && cfg.maxBets.includes(d.n)) { room.maxBet = d.n; sendRoom(room); } });
   on('removeBot', d => { if (room && !room.game) { room.seats = room.seats.filter(s => !(s.bot && s.id === d.id)); sendRoom(room); } });
   on('start', () => { if (!room || room.game) return; if (room.seats.length < cfg.minPlayers) return fail('You need at least ' + cfg.minPlayers + ' players. Add a computer player.'); start(room); });
   on('again', () => { if (room && room.game && room.game.phase === 'over') backToLobby(room); });
   on('botify', d => {
     const s = room && room.game && room.seats.find(x => x.id === d.id); if (!s || s.bot || s.socket) return;
-    s.bot = true; s.token = null; const p = G.byId(room.game, s.id); p.bot = true; room.game.feed.push('A computer player takes over for ' + p.name + '.');
+    s.bot = true; s.token = null; const p = G.byId(room.game, s.id); p.bot = true; G.say(room.game, 'A computer player takes over for ' + p.name + '.');
     const g = room.game;
     if (g.turn === p.id) return tick(room, true);            // restart the clock so the bot takes this turn
     if (g.phase === 'pass' && !p.folded && !p.passId) G.choosePass(g, p, B.spare(g, p).id);
@@ -159,7 +165,8 @@ io.on('connection', socket => {
     const g = room.game, p = G.byId(g, seat.id); let err = null;
     switch (d.type) {
       case 'ready': room.ready.add(seat.id); maybeAllReady(room); break;
-      case 'bet': err = G.bet(g, p, d.what); break;
+      case 'bet': err = G.bet(g, p, d.what, d.to); break;
+      case 'choose': G.choose(g, p, d.play); room.ready.add(seat.id); maybeAllReady(room); break;
       case 'bid': err = G.bid(g, p, d.value === null ? null : d.value); break;
       case 'back': err = G.back(g, p, d.id || null); break;
       case 'pass': err = G.choosePass(g, p, d.id); break;

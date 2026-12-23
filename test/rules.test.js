@@ -34,7 +34,7 @@ for (const [t, hand, k] of [[822, '10♠ 4♦ 3♥ 2♠ 2♦ 3♦', [0, 4, 0, -2
 const cfg = require('../game/config'), rnd = k => Math.floor(Math.random() * k);
 let slow = 0;
 for (let i = 0; i < 400; i++) {
-  const m = cfg.mystery[rnd(20)].mods, c = Array.from({ length: 6 }, (_, j) => ({ id: 'c' + j, v: [1, 2, 3, 4, 5, 10][rnd(6)], s: 'SHDC'[rnd(4)] }));
+  const m = cfg.mystery[rnd(cfg.mystery.length)].mods, c = Array.from({ length: 6 }, (_, j) => ({ id: 'c' + j, v: [1, 2, 3, 4, 5, 10][rnd(6)], s: 'SHDC'[rnd(4)] }));
   const T = [1 + rnd(m.targetMax || 999)]; if (m.targets) T.push(1 + rnd(999));
   for (const ops of [1, 2, 4]) {
     const t0 = Date.now(), b = C.best(c, T, 'S', m, ops); if (ops === 1) slow = Math.max(slow, Date.now() - t0); if (!b) continue;
