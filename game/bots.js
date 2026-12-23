@@ -12,13 +12,14 @@ function unseen(known) {
 }
 // what a player who sees a join and one sum would make of these cards
 const look = (g, cards) => C.best(cards, g.targets, g.suit, G.mods(g), 1);
+const HAND = G.cfg.firstDeal + G.cfg.secondDeal;
 const worst = [9999, 0, 0, 0];
 // chance of beating one other player, by dealing out possible endings
 function strength(g, p, samples) {
-  const have = G.holding(g, p), pool = unseen(have), need = 6 - have.length; let win = 0; const dist = [];
+  const have = G.holding(g, p), pool = unseen(have), need = HAND - have.length; let win = 0; const dist = [];
   for (let i = 0; i < samples; i++) {
     const d = shuffled(pool).map((c, j) => ({ ...c, id: 'x' + j }));
-    const mine = p.sub && g.phase === 'bet2' ? p.sub : look(g, have.concat(d.slice(0, need))), theirs = look(g, d.slice(need, need + 6));
+    const mine = p.sub && g.phase === 'bet2' ? p.sub : look(g, have.concat(d.slice(0, need))), theirs = look(g, d.slice(need, need + HAND));
     const a = mine ? mine.key : worst, b = theirs ? theirs.key : worst, c = C.cmp(a, b);
     win += c < 0 ? 1 : c === 0 ? 0.5 : 0; dist.push(a[0]);
   }

@@ -26,7 +26,7 @@ for (let i = 0; i < games; i++) {
     else if (g.phase === 'market') { for (let k = 0; k < 12; k++) for (const q of G.live(g)) B.market(g, q); G.timeUp(g); }
     else if (g.phase === 'solve') {
       if (g.lateDue) G.dealLate(g);
-      for (const q of G.live(g)) assert.equal(G.holding(g, q).length, 6, g.mystery.id);
+      for (const q of G.live(g)) assert.equal(G.holding(g, q).length, G.cfg.firstDeal + G.cfg.secondDeal, g.mystery.id);
       for (const q of G.solvers(g)) B.solve(g, q); G.endSolve(g);
     } else if (g.phase === 'reveal') {
       rounds++; folds += g.players.filter(q => q.folded).length; ins += n;

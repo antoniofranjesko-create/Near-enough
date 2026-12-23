@@ -41,7 +41,7 @@ function view(room, seat) {
     left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null, total: room.total || null,
     dealer: g.players[g.dealer].id, bid: g.bid, lateDue: !!g.lateDue, ready: room.ready.has(seat.id),
     players: g.players.map(p => { const s = room.seats.find(x => x.id === p.id); return { id: p.id, name: p.name, bot: p.bot, chips: p.chips, folded: p.folded, put: p.put, backed: p.backed || null, passedBid: !!p.passedBid, online: p.bot || !!(s && s.socket) }; }),
-    hand: me.hand.map(mine), got: me.got || null, folded: me.folded, solver: G.solvers(g).includes(me),
+    hand: me.hand.map(mine), handSize: cfg.firstDeal + cfg.secondDeal, got: me.got || null, folded: me.folded, solver: G.solvers(g).includes(me),
     sub: me.sub && { text: me.sub.text, value: me.sub.value, distance: me.sub.key[0], cards: me.sub.used.length }, done: me.done,
     options: (g.phase === 'bet' || g.phase === 'bet2') && g.turn === me.id ? G.betOptions(g, me) : [],
     bidMax: g.phase === 'auction' ? G.bidMax(g) : null, passed: !!me.passId,
