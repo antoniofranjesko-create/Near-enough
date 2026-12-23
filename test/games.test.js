@@ -1,0 +1,41 @@
+// Bots play whole games. Chips must always add up, and every mystery card must come up.
+'use strict';
+const assert = require('assert'), G = require('../game/engine'), B = require('../game/bots'), C = require('../game/core');
+const games = +process.argv[2] || 150, seen = {}, decided = {}, acts = {}; let rounds = 0, folds = 0, ins = 0, foldWins = 0;
+const rnd = n => Math.floor(Math.random() * n), total = g => g.players.reduce((s, p) => s + p.chips, 0) + g.pot + g.carry;
+for (let i = 0; i < games; i++) {
+  const n = 3 + i % 4, g = G.newGame(Array.from({ length: n }, (_, k) => ({ id: 'p' + k, name: 'P' + k, bot: true })));
+  g.players.forEach((p, k) => { p.sharp = k % 2; if (i % 3 === 0) p.chips = rnd(4); });
+  const start = total(g) - g.bank; let guard = 0;
+  const check = where => {
+    const backed = g.phase === 'callit' || ['pass', 'market', 'solve', 'bet', 'bet2'].includes(g.phase) ? g.players.filter(p => p.backed).length : 0;
+    assert.equal(total(g) + backed - g.bank, start, where + ' chips ' + g.mystery.id);
+    assert(g.players.every(p => p.chips >= 0));
+    const ids = g.players.flatMap(p => p.hand.map(c => c.id)).concat(g.shared ? g.shared.id : []); assert.equal(new Set(ids).size, ids.length);
+  };
+  while (g.phase !== 'over') {
+    assert(++guard < 2000, 'stuck in ' + g.phase + ' ' + g.mystery.id); check(g.phase);
+    const p = g.turn && G.byId(g, g.turn);
+    if (p) assert(!(g.phase.startsWith('bet') && p.folded));
+    if (Math.random() < 0.03 && g.phase !== 'reveal') { G.timeUp(g); continue; }
+    if (g.phase === 'intro') { seen[g.mystery.id] = (seen[g.mystery.id] || 0) + 1; G.afterIntro(g); }
+    else if (g.phase === 'bet' || g.phase === 'bet2') { const a = B.bet(g, p); acts[a] = (acts[a] || 0) + 1; assert.equal(G.bet(g, p, a), null); }
+    else if (g.phase === 'auction') assert.equal(G.bid(g, p, B.bid(g, p)), null);
+    else if (g.phase === 'callit') assert.equal(G.back(g, p, B.back(g, p)), null);
+    else if (g.phase === 'pass') { for (const q of G.live(g)) if (g.phase === 'pass') G.choosePass(g, q, B.spare(g, q).id); }
+    else if (g.phase === 'market') { for (let k = 0; k < 12; k++) for (const q of G.live(g)) B.market(g, q); G.timeUp(g); }
+    else if (g.phase === 'solve') {
+      if (g.lateDue) G.dealLate(g);
+      for (const q of G.live(g)) assert.equal(G.holding(g, q).length, 6, g.mystery.id);
+      for (const q of G.solvers(g)) B.solve(g, q); G.endSolve(g);
+    } else if (g.phase === 'reveal') {
+      rounds++; folds += g.players.filter(q => q.folded).length; ins += n;
+      if (g.result.type === 'fold') foldWins++; else { const d = g.mystery.id === 'auction' ? 'auction' : g.result.decided; decided[d] = (decided[d] || 0) + 1; }
+      check('reveal'); G.next(g);
+    }
+  }
+  assert.equal(g.records.length, 6); assert(g.champions.length); assert.equal(g.carry, 0);
+}
+assert.equal(Object.keys(seen).length, 20);
+console.log('games: ' + games + ' finished, ' + rounds + ' rounds, all 20 mystery cards seen, chips always add up');
+console.log('  bots fold ' + Math.round(100 * folds / ins) + '% of hands; ' + Math.round(100 * foldWins / rounds) + '% of rounds end by folding', acts, decided);
