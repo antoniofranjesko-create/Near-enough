@@ -206,5 +206,11 @@
     };
   }
 
-  return { calc, evaluate, finalCheck, combo, COMBO, distance, rankKey, cmp, text, lastCard, best, SIGN };
+  // Playing alone: what an answer is worth. r = the solo settings, d = distance (null = no answer), used = cards used.
+  function soloPoints(r, d, used, times, hand) {
+    const lose = d === null ? r.maxLoss : Math.min(r.maxLoss, d * times), exact = d === 0 ? r.exact : 0, spare = d !== null && d <= r.near ? hand - used : 0;
+    return { lose, exact, spare, total: exact + spare - lose };
+  }
+
+  return { soloPoints, calc, evaluate, finalCheck, combo, COMBO, distance, rankKey, cmp, text, lastCard, best, SIGN };
 });

@@ -1,0 +1,44 @@
+// NEAR ENOUGH: leaderboards. Kept in memory, and in a free Upstash Redis database when its two settings are present
+// (UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN). Without them a restart empties the boards, and each
+// player's own device puts their score back the next time they visit.
+'use strict';
+const S = require('./solo');
+const URL_ = process.env.UPSTASH_REDIS_REST_URL, KEY = process.env.UPSTASH_REDIS_REST_TOKEN, KEEP_DAYS = 60;
+const lasting = !!(URL_ && KEY), boards = new Map();   // name -> { rows: Map(token -> record), loaded }
+async function db(...cmd) {
+  const r = await fetch(URL_, { method: 'POST', headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(6000) });
+  const j = await r.json(); if (!r.ok || j.error) throw new Error('Database: ' + (j.error || r.status)); return j.result;
+}
+const better = (daily, a, b) => S.rank(daily)(a, b) < 0;
+const daily = name => name.startsWith('daily:');
+// The board, with what the database holds added the first time. If the database can't be reached, play goes on.
+async function load(name) {
+  let b = boards.get(name); if (!b) { b = { rows: new Map(), loaded: !lasting, wait: null, tried: 0 }; boards.set(name, b); }
+  if (!b.loaded && !b.wait && Date.now() - b.tried > 15000) {
+    b.tried = Date.now();
+    b.wait = db('HGETALL', 'ne:' + name).then(flat => {
+      for (let i = 0; i < flat.length; i += 2) { let r; try { r = JSON.parse(flat[i + 1]); } catch (e) { continue; } const mine = b.rows.get(flat[i]); if (!mine || daily(name) || better(false, r, mine)) b.rows.set(flat[i], r); }
+      b.loaded = true;
+    }).catch(e => console.error(e.message)).finally(() => { b.wait = null; });
+  }
+  if (b.wait) await b.wait;
+  return b;
+}
+// rec: { name, score, cleared, ms }. One result a day in the daily; your best in the solo run. Returns the record that stands.
+async function add(name, token, rec) {
+  const b = await load(name), old = b.rows.get(token);
+  if (old && (daily(name) || !better(false, rec, old))) return old;
+  b.rows.set(token, rec);
+  if (lasting) db('HSET', 'ne:' + name, token, JSON.stringify(rec)).then(() => daily(name) && db('EXPIRE', 'ne:' + name, KEEP_DAYS * 86400)).catch(e => console.error(e.message));
+  for (const k of boards.keys()) if (daily(k) && k < 'daily:' + S.today(Date.now() - 3 * 86400000)) boards.delete(k);
+  return rec;
+}
+const get = async (name, token) => (await load(name)).rows.get(token) || null;
+// What anyone may see: names and results, never tokens.
+async function view(name, token, top = 20) {
+  const b = await load(name), all = [...b.rows.entries()].sort((x, y) => S.rank(daily(name))(x[1], y[1])), rows = []; let place = 0, mine = null;
+  all.forEach(([t, r], i) => { if (!i || S.rank(daily(name))(all[i - 1][1], r) !== 0) place = i + 1; const row = { place, name: r.name, score: r.score, cleared: r.cleared, ms: r.ms, you: t === token }; if (row.you) mine = row; if (i < top) rows.push(row); });
+  if (mine && !rows.includes(mine)) rows.push(mine);
+  return { rows, total: all.length, lasting };
+}
+module.exports = { add, get, view, lasting };

@@ -22,6 +22,14 @@ module.exports = {
   turnSeconds: 60,       // a bet, bid or backing; then check, pass or fold automatically
   passSeconds: 15, marketSeconds: 30, claimSeconds: 15, lateSecondsLeft: 30,
 
+  // Playing alone. You start with some points, and every puzzle takes some away or gives some back.
+  solo: {
+    start: 30, dailyPuzzles: 5,
+    maxLoss: 15, exact: 5, near: 5,        // lose 1 per 1 away, up to 15. Exact: +5. Within 5: +1 for each card left out
+    levelEvery: 5, levelSeconds: 10, minSeconds: 30, // solo run: every 5 puzzles, 1 away costs 1 more and the clock is 10 s shorter
+    twists: ['max3', 'exact4', 'all5', 'mix', 'slide', 'maths', 'under', 'two'], // mystery cards on puzzles 3, 5, 7...
+  },
+
   // only: the mode a card belongs to (none = both). later: never in the first two rounds.
   // minPlayers: left out of smaller games. mods are read by the engine; anything not mentioned works as in a normal round
   mystery: [

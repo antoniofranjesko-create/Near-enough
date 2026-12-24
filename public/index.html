@@ -123,6 +123,18 @@ h1,h2,p{margin:0}
 @media (max-height:700px){.mc.tut h2{font-size:31px}.tut p,.tut ol{font-size:16px}.tut .goal b{font-size:42px}.tut .tile{height:62px}.tut .tiles{min-height:62px}.tut .try .ops button{min-height:44px}#pop .tut+.btn{margin-top:12px}}
 @keyframes hint{50%{outline-color:transparent}}
 @keyframes flip{from{transform:rotate(-1.5deg) rotateY(90deg) scale(.9)}}
+/* playing alone */
+.hero.front{padding-top:max(22px,env(safe-area-inset-top))}.hero.front h1{font-size:64px}.hero.front p{margin:8px 0 12px;font-size:17px}.home{padding-top:16px;gap:10px}
+.home h2,.sheet h2{font:700 26px/1 var(--num);margin-top:10px}
+.btn.two{flex-direction:column;gap:3px;min-height:62px;font-size:18px}.btn.two small{font-size:14px;font-weight:600}
+.hero.slim{padding-top:max(26px,env(safe-area-inset-top))}.hero.slim h1{font-size:48px;margin-bottom:14px}
+.score.life{align-items:stretch}.score.life>.meter{flex:2.6;align-self:center;height:20px;padding:0;border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:#fff}
+.meter i{display:block;height:100%;background:var(--C);transition:width .6s ease-out}.meter i.low{background:var(--H)}.score b.low{color:var(--H)}
+.score-list,.sums,.tally,.board{list-style:none;margin:0;padding:0}
+.score-list li{display:flex;gap:12px;align-items:baseline;padding:5px 0}.score-list b{flex:none;width:38px;font:700 26px/1 var(--num);text-align:right}.score-list+p{margin-top:8px}.score-list+p+p{margin-top:8px}
+.sums{background:#fff;border-radius:10px;padding:4px 14px}.sums li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;font-weight:600}.sums b{font:700 24px/1 var(--num)}.sums .sum{border-top:2px solid var(--ink)}
+.tally li{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}.tally li>span:first-child{font:700 22px/1 var(--num)}.tally li>b{font:700 24px/1 var(--num)}
+.board li{display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:7px 12px;margin-bottom:6px;min-height:46px;border:2px solid transparent;font-weight:600}.board .who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.board .t{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}.board b{font:700 28px/1 var(--num);min-width:36px;text-align:right}.board .you{border-color:var(--ink);background:var(--tape2)}.board .gap{background:none;justify-content:center;min-height:0;padding:0}
 /* points */
 .pts{display:flex;gap:6px}.pts span{flex:1;background:var(--paper);border-radius:8px;text-align:center;padding:6px 2px;font-size:14px;font-weight:600}.pts b{display:block;font:700 28px/1 var(--num)}
 .place{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:inline-grid;place-items:center;font:700 18px/1 var(--num);margin-right:8px}
@@ -201,6 +213,7 @@ const $ = id => document.getElementById(id), app = $('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const GLYPH = { S: '♠\uFE0E', H: '♥\uFE0E', D: '♦\uFE0E', C: '♣\uFE0E' }, SUIT = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
 const EMBLEM = { max3: '≤ 3', exact4: '= 4', all5: '5', longway: '5 > 4', sky: '2000', mix: '41 + 2', slide: '+ −', maths: '× ÷', under: '≤', two: '? or ?', pass: '1 →', market: '⇄', shared: '+1', late: '0:30', flush: '♥\uFE0E♥\uFE0E♥\uFE0E', auction: '± ?', second: 'Bet ×2', callit: '1 on ?', quick: '0:30', double: '×2', bullseye: '= 0', allin: '8 or 0', back: 'Me!', pickpocket: '2 ←', underdog: 'Last ×2' };
+const keyOf = s => s.key || s.round;
 const unit = n => plural(n, st.mode === 'points' ? 'point' : 'chip');
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
@@ -215,10 +228,10 @@ let toastT; function toast(m) { const t = $('toast'), k = screen === 'game' && $
 const act = (type, d) => socket.emit('act', Object.assign({ type }, d));
 
 // ---------- connection ----------
-socket.on('connect', () => { $('off').hidden = true; const c = store.get('ne_room'); if (c) socket.emit('rejoin', { code: c, token }); });
+socket.on('connect', () => { $('off').hidden = true; const c = store.get('ne_room'), m = store.get('ne_alone'); if (c) socket.emit('rejoin', { code: c, token }); else { remember(); if (m) socket.emit('alone', { mode: m, name: store.get('ne_name') || '', token, resume: true, saved: savedRun(m) }); } });
 socket.on('disconnect', () => { if (screen !== 'home') $('off').hidden = false; });
 socket.on('oops', toast);
-socket.on('rejoinFail', () => { const was = screen; goHome(); if (was !== 'home') toast('That table has closed.'); });
+socket.on('rejoinFail', () => { const was = screen; goHome(); if (was !== 'home') toast('That game has closed.'); });
 socket.on('replaced', () => { store.set('ne_room', null); toast('This seat is open in another tab.'); goHome(); });
 socket.on('left', goHome);
 socket.on('room', r => { room = r; store.set('ne_room', r.code); if (!r.started) { st = null; popped = 0; screen = 'lobby'; render(); } });
@@ -226,12 +239,13 @@ socket.on('state', s => {
   const old = st; st = s; screen = 'game'; feed.length = s.feedAt; feed.push(...s.feed);
   if (s.turn !== s.you || !old || old.turn !== s.turn || old.phase !== s.phase) raiseTo = null;
   clockEnd = s.left == null ? null : performance.now() + s.left; clockTotal = s.total;
-  if (!old || old.round !== s.round) { best = null; bidVal = null; pickId = null; }
+  if (s.solo) keepRun(s);
+  if (!old || keyOf(old) !== keyOf(s)) { best = null; bidVal = null; pickId = null; }
   if (!old || old.phase !== s.phase) { pickId = null; if (s.phase === 'solve' && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(60); }
   syncTiles(); render();
-  if (s.phase === 'intro' && !s.ready) { if (popped !== s.round) { popped = s.round; if (s.round === 1 && !tutSeen(s.mode)) openTut(true); else popCard(true); } } else if ($('pop').open && $('pop').dataset.live) { if (tut) toast('Round 1 has started. The tutorial is in the menu.'); $('pop').close(); }
+  if (s.phase === 'intro' && !s.ready) { if (popped !== keyOf(s)) { popped = keyOf(s); if (!s.solo && s.round === 1 && !tutSeen(s.mode)) openTut(true); else popCard(true); } } else if ($('pop').open && $('pop').dataset.live) { if (tut) toast('Round 1 has started. The tutorial is in the menu.'); $('pop').close(); }
 });
-function goHome() { store.set('ne_room', null); room = st = null; screen = 'home'; if ($('pop').open) $('pop').close(); render(); }
+function goHome() { store.set('ne_room', null); store.set('ne_alone', null); room = st = null; screen = 'home'; if ($('pop').open) $('pop').close(); render(); }
 
 // ---------- building an answer ----------
 const cards = () => st ? st.hand.concat(st.shared || []) : [];
@@ -239,7 +253,7 @@ const cardOf = id => cards().find(c => c.id === id);
 const leaf = c => ({ tree: { n: [c.id] }, ids: [c.id], value: c.v });
 function syncTiles() {
   const ids = new Set(cards().map(c => c.id));
-  if (ws.round !== st.round) { ws = { tiles: [], sel: null, op: null, hist: [], round: st.round }; newCards = new Set(); }
+  if (ws.round !== keyOf(st)) { ws = { tiles: [], sel: null, op: null, hist: [], round: keyOf(st) }; newCards = new Set(); }
   const before = new Set(ws.tiles.flatMap(t => t.ids)), broken = ws.tiles.filter(t => t.ids.some(i => !ids.has(i)));
   if (broken.length) { ws.tiles = ws.tiles.flatMap(t => broken.includes(t) ? t.ids.filter(i => ids.has(i)).map(i => leaf(cardOf(i))) : [t]); ws.sel = null; ws.op = null; }
   const add = cards().filter(c => !before.has(c.id));
@@ -284,11 +298,12 @@ function bidActs() {
 function introActs() {
   const me = st.players.find(p => p.id === st.you);
   if (st.ready) return '<button class="btn go" disabled>Waiting for the others…</button>';
-  if (!st.big) return `<button class="btn go" data-do="ready">I’m ready${st.mode === 'points' || st.mystery.mods.auction ? '' : ' to bet'}</button>`;
+  if (!st.big) return `<button class="btn go" data-do="ready">I’m ready${st.solo || st.mode === 'points' || st.mystery.mods.auction ? '' : ' to bet'}</button>`;
   return `<div class="acts"><button class="btn" data-play="">Sit out</button><button class="btn go" data-play="1">${me.chips ? 'Play for ' + plural(Math.min(me.chips, st.mystery.blind), 'chip') : 'Play for free'}</button></div>`;
 }
 function deckHtml() {
   const solving = st.phase === 'solve' && st.solver, choosing = !st.folded && (st.phase === 'pass' || st.phase === 'market');
+  if (st.phase === 'reveal' && st.solo) return `<button class="btn go" data-do="ready">${st.last ? 'See how you did' : 'Next puzzle'}</button>`;
   if (st.phase === 'reveal') return `<button class="btn go" data-do="ready" ${st.ready ? 'disabled' : ''}>${st.ready ? 'Waiting for the others…' : st.round < st.rounds ? 'Next round' : 'See final scores'}</button>`;
   if (st.phase === 'intro' && !st.hand.length) return introActs();
   if (st.phase === 'claim') return st.claim != null ? '<button class="btn go" disabled>Waiting for the others…</button>' : `<div class="acts"><button class="btn" data-claim="">No, play safe</button><button class="btn tape" data-claim="1">Yes, it’s me</button></div>`;
@@ -310,7 +325,7 @@ function deckHtml() {
   if (t) {
     const e = Core.evaluate(t.tree, cards(), m), used = e.used || [];
     left = ws.op ? `${t.value} ${Core.SIGN[ws.op]} …` : esc(Core.text(t.tree, cards())) + (t.tree.n ? '' : ' = ' + t.value);
-    const k = Core.combo(used), d = Core.distance(t.value, st.targets); right = [away(d), plural(used.length, 'card'), Core.COMBO[k]].filter(Boolean).join(' · ');
+    const k = Core.combo(used), d = Core.distance(t.value, st.targets); right = [away(d), plural(used.length, 'card'), st.solo ? signed(Core.soloPoints(st.rules, d, used.length, st.times, st.handSize).total) + ' points' : Core.COMBO[k]].filter(Boolean).join(' · ');
     err = Core.finalCheck(e, m, st.targets);
   }
   if (t || solving) h += `<div class="live"><span>${left}</span><span>${right}</span></div>`;
@@ -318,7 +333,7 @@ function deckHtml() {
   if (solving) {
     const same = t && st.sub && Core.text(t.tree, cards()) === st.sub.text;
     h += `<div class="acts"><button class="btn tape" data-do="submit" ${!t || err || same || ws.op ? 'disabled' : ''}>${same ? 'Submitted' : t && !err ? 'Submit ' + t.value : err && t ? esc(err) : 'Submit'}</button>
-      <button class="btn ${st.done ? 'go' : ''}" data-do="done" aria-pressed="${st.done}" ${st.lateDue || !st.sub ? 'disabled' : ''}>${st.done ? 'Waiting…' : 'I’m done'}</button></div>`;
+      <button class="btn ${st.done ? 'go' : ''}" data-do="done" aria-pressed="${st.done}" ${st.lateDue || !st.sub ? 'disabled' : ''}>${st.done ? 'Waiting…' : st.solo ? 'Lock it in' : 'I’m done'}</button></div>`;
   }
   return h;
 }
@@ -333,6 +348,7 @@ const STAGE = { intro: 'Ready', bet: 'Bet', auction: 'Auction', callit: 'Back', 
 function stages() { const m = st.mystery.mods; return (st.mode === 'points' ? ['intro', m.step, 'solve', m.claim && 'claim', 'reveal'] : ['intro', m.auction ? 'auction' : 'bet', m.callIt && 'callit', m.step, 'solve', m.secondBet && 'bet2', 'reveal']).filter(Boolean); }
 const limit = () => st.maxBet ? 'The most anyone can bet is ' + st.maxBet + '.' : 'Bet as much as you like.';
 function bannerHtml() {
+  if (st.solo) return soloBanner();
   const s = st, name = id => { const p = s.players.find(p => p.id === id); return p && (p.id === s.you ? 'you' : esc(p.name)); };
   const T = {
     intro: s.mode === 'points' ? ['Get ready'] : [s.big ? 'Big blind round' : 'Get ready', s.big ? `Pay ${s.mystery.blind} chips to play, or sit out for free.` : `Small blind: everyone has paid ${plural(s.mystery.blind, 'chip')}.`],
@@ -348,6 +364,7 @@ function bannerHtml() {
 const chipRow = n => n ? `<span class="chips" role="img" aria-label="${plural(n, 'chip')} in">${'<i></i>'.repeat(Math.min(n, 5))}${n}</span>` : '';
 // Who has what, on one line. The full betting table only appears while people are betting.
 function scoreHtml() {
+  if (st.solo) return soloScore();
   const s = st, me = s.players.find(p => p.id === s.you), rest = s.players.filter(p => p !== me);
   return (s.mode === 'betting' && s.phase !== 'reveal' ? `<div class="potc"><span class="nm">Pot</span><b>${s.pot}</b></div>` : '') + [me, ...rest].map(p => {
     const off = !p.online, tag = off ? 'button' : 'div';
@@ -375,6 +392,7 @@ const feedLine = f => {
 };
 const handHtml = (hand, used) => hand.slice().sort((a, b) => used.includes(b.id) - used.includes(a.id)).map(c => used.includes(c.id) ? mini(c) : `<span class="held">${mini(c)}</span>`).join(' ');
 function stageHtml() {
+  if (st.solo && st.phase !== 'solve') return soloStage();
   const mine = st.turn === st.you, me = st.players.find(p => p.id === st.you);
   const waiting = `<h2>${who(st.turn)} to play</h2>`, out = st.sat ? 'You’re sitting out this round.' : 'You’ve folded this round.';
   switch (st.phase) {
@@ -406,7 +424,7 @@ function stageHtml() {
     }
     case 'solve':
       if (!st.solver) return `<h2>${st.bid ? who(st.bid.by) + (st.bid.by === st.you ? ' are' : ' is') + ' solving' : 'Everyone else is solving'}</h2><p>${st.bid ? 'Bid: ' + (st.bid.value ? 'within ' + st.bid.value : 'exact') + '.' : out}</p>`;
-      return `${st.bid ? `<p>You bid ${st.bid.value ? 'within ' + st.bid.value : 'exact'}.</p>` : ''}${st.lateDue ? '<p>Your last card comes with 30 seconds left.</p>' : ''}${st.sub ? `<p>Your answer: <b>${esc(st.sub.text)}${st.sub.text === String(st.sub.value) ? '' : ' = ' + st.sub.value}</b>, ${away(st.sub.distance)} You can still change it.</p>`.replace(' away You', ' away. You') : '<p>Get as close as you can, then submit.</p>'}${st.solverCount > 1 && st.doneCount ? `<p class="small">${st.doneCount} of ${st.solverCount} finished</p>` : ''}`;
+      return `${st.bid ? `<p>You bid ${st.bid.value ? 'within ' + st.bid.value : 'exact'}.</p>` : ''}${st.lateDue ? '<p>Your last card comes with 30 seconds left.</p>' : ''}${st.sub ? `<p>Your answer: <b>${esc(st.sub.text)}${st.sub.text === String(st.sub.value) ? '' : ' = ' + st.sub.value}</b>, ${away(st.sub.distance)} You can still change it.</p>`.replace(' away You', ' away. You') : '<p>Get as close as you can, then submit.</p>'}${st.solo ? soloWorth() : ''}${st.solverCount > 1 && st.doneCount ? `<p class="small">${st.doneCount} of ${st.solverCount} finished</p>` : ''}`;
     case 'reveal': return revealHtml();
     case 'over': {
       const o = st.players.slice().sort((a, b) => b.chips - a.chips), w = st.champions;
@@ -447,11 +465,18 @@ const bestText = () => best && best.ok && best.b ? `Best with your cards: <b>${e
 function render() {
   if (screen !== 'game') { app.className = 'wrap'; feed = []; }
   if (screen === 'home') {
-    app.innerHTML = `<header class="hero"><h1>Near<br>Enough</h1><p>Five cards. One target. Get closer than everyone else.</p><div class="ticks"></div></header>
-    <main class="sheet"><label class="field">Your name<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('ne_name') || '')}"></label>
+    const alone = `<h2>On your own</h2>
+    <button class="btn tape two" data-do="daily"><span>Daily puzzles</span><small>${dailyLine()}</small></button>
+    <button class="btn two" data-do="run"><span>Solo run</span><small>Keep going until you run out of points</small></button>
+    <button class="link" data-do="boards">Leaderboards</button>`,
+      others = `<h2>With others</h2>
     <div class="row"><label class="field">Table code<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" value="${esc(urlCode)}"></label><button class="btn ${urlCode ? 'tape' : ''}" style="align-self:flex-end;min-height:50px" data-do="join">Join table</button></div>
-    <button class="btn go" data-do="create">Start a table with friends</button><button class="btn" data-do="solo">Play against the computer</button>
+    <button class="btn go" data-do="create">Start a table with friends</button><button class="btn" data-do="solo">Play against the computer</button>`;
+    app.innerHTML = `<header class="hero front"><h1>Near<br>Enough</h1><p>Five cards. One target. Get closer than everyone else.</p><div class="ticks"></div></header>
+    <main class="sheet home"><label class="field">Your name<input id="name" maxlength="12" autocomplete="nickname" value="${esc(store.get('ne_name') || '')}"></label>
+    ${urlCode ? others + alone : alone + others}
     <button class="link" data-do="help">How to play</button><p class="small">Games are logged for playtesting: actions, timings and the name you type.</p></main>`;
+  } else if (screen === 'board') { app.innerHTML = boardScreen();
   } else if (screen === 'lobby') {
     const link = location.origin + '/?table=' + room.code, n = room.players.length;
     app.innerHTML = `<header class="hero"><p style="margin:0">Table code</p><div class="code">${room.code}</div><p>Friends can join with this code or your link.</p><div class="ticks"></div></header>
@@ -465,16 +490,16 @@ function render() {
   } else renderGame();
 }
 function renderGame() {
-  const s = st, end = s.phase === 'over', k = s.round + s.phase;
+  const s = st, end = s.phase === 'over', k = keyOf(s) + s.phase;
   if (!$('g-top')) app.innerHTML = '<div id="frame"></div><header class="tapebar"><div id="g-top"></div><div class="ruler"><div class="ticks"></div><i id="needle"></i></div></header><section class="banner" id="g-banner" aria-live="polite"></section><section class="players" id="g-players" aria-label="Players"></section><button class="bar" id="g-bar" data-do="feed"></button><main class="stage" id="stage"></main><section class="deck" id="deck" aria-label="Your cards"></section>';
   app.className = 'wrap st-' + s.phase;
   const table = ['bet', 'bet2', 'auction', 'callit'].includes(s.phase), last = feed.filter(f => f.k !== 'round').slice(-1)[0];
-  put('g-top', `<div class="topline"><span>Round ${s.round} of ${s.rounds}</span><button class="menu word" data-do="ranks">What wins?</button><button class="menu word" data-do="feed">Log</button><button class="menu" data-do="menu" aria-label="Menu">☰</button></div>` +
-    (end ? '' : `<div class="target">${s.targets ? `<span>${s.targets.join(' <span class="or">or</span> ')}</span><span class="suit ${s.suit}" role="img" aria-label="${SUIT[s.suit]}">${GLYPH[s.suit]}</span>` : '<span>?</span>'}<span class="clock" id="clock"></span></div>
-      <button class="myst" data-do="myst" aria-label="Mystery card: ${esc(s.mystery.name)}. ${esc(s.mystery.rule)}"><span class="em">${EMBLEM[s.mystery.id] || '?'}</span><span><b>${esc(s.mystery.name)}.</b> ${esc(s.mystery.rule)}</span></button>`));
+  put('g-top', `<div class="topline">${s.solo ? `<span>${puzzleName(s)}</span><button class="menu word" data-do="scoring">Scoring</button>` : `<span>Round ${s.round} of ${s.rounds}</span><button class="menu word" data-do="ranks">What wins?</button><button class="menu word" data-do="feed">Log</button>`}<button class="menu" data-do="menu" aria-label="Menu">☰</button></div>` +
+    (end ? '' : `<div class="target">${s.targets ? `<span>${s.targets.join(' <span class="or">or</span> ')}</span>${s.solo ? '' : `<span class="suit ${s.suit}" role="img" aria-label="${SUIT[s.suit]}">${GLYPH[s.suit]}</span>`}` : '<span>?</span>'}<span class="clock" id="clock"></span></div>
+      ${s.mystery.id === 'plain' ? '' : `<button class="myst" data-do="myst" aria-label="Mystery card: ${esc(s.mystery.name)}. ${esc(s.mystery.rule)}"><span class="em">${EMBLEM[s.mystery.id] || '?'}</span><span><b>${esc(s.mystery.name)}.</b> ${esc(s.mystery.rule)}</span></button>`}`));
   put('g-banner', bannerHtml());
-  $('g-players').className = table ? 'players n' + s.players.length : 'score';
-  put('g-players', end ? '' : table ? playersHtml() : scoreHtml());
+  $('g-players').className = s.solo ? 'score life' : table ? 'players n' + s.players.length : 'score';
+  put('g-players', end && !s.solo ? '' : table ? playersHtml() : scoreHtml());
   put('g-bar', table ? `<span class="p">Pot ${s.pot}</span><span class="t">${last && feed.indexOf(last) > feed.map(f => f.k).lastIndexOf('round') ? esc(last.t) : 'No moves yet.'}</span><span class="l">Log</span>` : '');
   put('stage', stageHtml()); renderDeck(); drawClock();
   if ($('stage').dataset.k !== k) { $('stage').dataset.k = k; const n = $('g-banner'); n.classList.remove('in'); void n.offsetWidth; n.classList.add('in'); window.scrollTo(0, 0); }
@@ -482,9 +507,9 @@ function renderGame() {
 // The mystery card fills the screen at the start of each round. Tap it in the header to see it again.
 function popCard(live) {
   tut = null; $('pop').setAttribute('aria-label', 'Mystery card');
-  const s = st, d = $('pop'), more = s.mode === 'points' ? (s.lastTimes > 1 ? 'Last round: everything counts double.' : '') : s.big ? `Big blind: pay ${s.mystery.blind} chips to play, or sit out for free.` : `Small blind: everyone pays ${plural(s.mystery.blind, 'chip')}.`;
+  const s = st, d = $('pop'), more = s.solo ? '' : s.mode === 'points' ? (s.lastTimes > 1 ? 'Last round: everything counts double.' : '') : s.big ? `Big blind: pay ${s.mystery.blind} chips to play, or sit out for free.` : `Small blind: everyone pays ${plural(s.mystery.blind, 'chip')}.`;
   if (live) d.dataset.live = 1; else delete d.dataset.live;
-  d.innerHTML = `<div class="mc"><div class="top">Round ${s.round} of ${s.rounds}: mystery card</div><div class="em" aria-hidden="true">${EMBLEM[s.mystery.id] || '?'}</div><h2>${esc(s.mystery.name)}</h2><p>${esc(s.mystery.rule)}</p>${more ? `<p class="more">${more}</p>` : ''}</div><button class="btn go" data-do="${live && s.mode === 'points' ? 'popready' : 'popclose'}">${!live ? 'Close' : s.mode === 'points' ? 'I’m ready' : 'See my cards'}</button>`;
+  d.innerHTML = `<div class="mc"><div class="top">${s.solo ? puzzleName(s) : `Round ${s.round} of ${s.rounds}`}: mystery card</div><div class="em" aria-hidden="true">${EMBLEM[s.mystery.id] || '?'}</div><h2>${esc(s.mystery.name)}</h2><p>${esc(s.mystery.rule)}</p>${more ? `<p class="more">${more}</p>` : ''}</div><button class="btn go" data-do="${live && (s.solo || s.mode === 'points') ? 'popready' : 'popclose'}">${!live ? 'Close' : s.solo || s.mode === 'points' ? 'I’m ready' : 'See my cards'}</button>`;
   if ($('dlg').open) $('dlg').close(); if (!d.open) d.showModal();
 }
 // ---------- quick tutorial ----------
@@ -492,7 +517,7 @@ function popCard(live) {
 const tutDone = {}, tutSeen = m => !!(tutDone[m] || store.get('ne_tut_' + m));
 let tut = null;
 function openTut(live) {
-  const mode = st ? st.mode : room ? room.mode : 'points', other = mode === 'points' ? 'betting' : 'points';
+  const mode = st && !st.solo ? st.mode : room ? room.mode : 'points', other = mode === 'points' ? 'betting' : 'points';
   tut = { live, mode, at: 0, step: 0, first: 0, pages: live && tutSeen(other) ? ['win'] : ['make', 'win', 'mystery'] };
   const d = $('pop'); if (live) d.dataset.live = 1; else delete d.dataset.live;
   d.setAttribute('aria-label', 'Quick tutorial'); if ($('dlg').open) $('dlg').close(); drawTut(); if (!d.open) d.showModal(); $('tutgo').focus();
@@ -514,9 +539,10 @@ function tutWin() {
   return `<h2>Closest scores most</h2><div class="pts">${['1st', '2nd', '3rd', '4th', 'Rest'].slice(0, n).map((x, i) => `<span><b>${pts[i] || 0}</b>${x}</span>`).join('')}</div><p>Most points after ${rounds} rounds wins. The last round counts double.</p>${level}`;
 }
 const tutMystery = () => `<h2>A new rule each round</h2><div class="em" aria-hidden="true">?</div><p>Each round opens with a mystery card that changes one rule.</p><p>The rule stays at the top of the screen. Tap it to read it again.</p>`;
+function firstTry(then) { openTut(false); tut.pages = ['make']; tut.then = then; drawTut(); }
 function drawTut() {
   const t = tut, page = t.pages[t.at], end = t.at === t.pages.length - 1;
-  $('pop').innerHTML = `<div class="mc tut"><div class="top"><span>Quick tutorial${t.pages.length > 1 ? `: ${t.at + 1} of ${t.pages.length}` : ''}</span>${end ? '' : '<button class="link" data-do="tutskip">Skip</button>'}</div>${page === 'make' ? tutMake() : page === 'win' ? tutWin() : tutMystery()}</div><button class="btn go" id="tutgo" data-do="tutnext">${!end ? 'Next' : t.live ? 'Show the first mystery card' : 'Done'}</button>`;
+  $('pop').innerHTML = `<div class="mc tut"><div class="top"><span>Quick tutorial${t.pages.length > 1 ? `: ${t.at + 1} of ${t.pages.length}` : ''}</span>${end && !t.then ? '' : '<button class="link" data-do="tutskip">Skip</button>'}</div>${page === 'make' ? tutMake() : page === 'win' ? tutWin() : tutMystery()}</div><button class="btn go" id="tutgo" data-do="tutnext">${!end ? 'Next' : t.live ? 'Show the first mystery card' : t.then ? 'Next' : 'Done'}</button>`;
 }
 function tapTut(k) {
   if (!tut || tut.pages[tut.at] !== 'make') return; const s = tut.step;
@@ -524,10 +550,74 @@ function tapTut(k) {
   tut.step++; const box = $('pop').querySelector('.mc').scrollTop; drawTut(); $('pop').querySelector('.mc').scrollTop = box; ($('pop').querySelector('.hint') || $('tutgo')).focus({ preventScroll: true });
 }
 function endTut() {
-  const t = tut; tut = null; if (!t) return; tutDone[t.mode] = 1; store.set('ne_tut_' + t.mode, 1);
+  const t = tut; tut = null; if (!t) return; if (t.then) { store.set('ne_tut_make', 1); $('pop').close(); return t.then(); } tutDone[t.mode] = 1; store.set('ne_tut_' + t.mode, 1);
   if (t.live && st && st.phase === 'intro' && !st.ready) popCard(true); else $('pop').close();
 }
 $('pop').addEventListener('cancel', e => { if (tut) { e.preventDefault(); endTut(); } });
+
+// ---------- playing alone ----------
+const puzzleName = s => 'Puzzle ' + s.round + (s.rounds ? ' of ' + s.rounds : '');
+const signed0 = n => n < 0 ? '−' + -n : n ? '+' + n : '0';
+const mmss = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const utcDay = () => new Date().toISOString().slice(0, 10);
+const inHours = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60 ? m % 60 + ' min' : ''); };
+const readJson = k => { try { return JSON.parse(store.get(k)); } catch (e) { return null; } };
+const knowsHow = () => store.get('ne_tut_make') || tutSeen('points') || tutSeen('betting');
+// The answers so far stay on this device, so a server restart loses nothing.
+function keepRun(s) {
+  store.set('ne_alone', s.phase === 'over' ? null : s.mode);
+  if (s.log) { const x = { mode: s.mode, name: s.players[0].name, seed: s.seed, log: s.log, over: s.last, score: s.life }; store.set('ne_run_' + s.mode, JSON.stringify(x)); if (s.mode === 'run' && s.last) { const b = readJson('ne_best_run'); if (!b || s.cleared > b.cleared) store.set('ne_best_run', JSON.stringify({ ...x, cleared: s.cleared })); } }
+  else { const k = readJson('ne_run_' + s.mode); if (!k || k.seed !== s.seed) store.set('ne_run_' + s.mode, JSON.stringify({ mode: s.mode, name: s.players[0].name, seed: s.seed, log: [] })); }
+}
+const savedRun = mode => { const r = readJson('ne_run_' + mode); return r && (mode === 'run' || r.seed === 'daily:' + utcDay()) ? { seed: r.seed, log: r.log } : undefined; };
+function remember() { const d = readJson('ne_run_daily'), b = readJson('ne_best_run'), runs = [d && d.over && d.seed === 'daily:' + utcDay() && d, b].filter(Boolean); if (runs.length) socket.emit('remember', { token, runs }); }
+const dailyDone = () => { const r = readJson('ne_run_daily'); return r && r.over && r.seed === 'daily:' + utcDay() ? r : null; };
+const dailyLine = () => { const r = dailyDone(), p = savedRun('daily'); return r ? `Done for today: ${plural(r.score, 'point')}` : p && p.log.length ? 'Carry on with today’s puzzles' : '5 puzzles, the same for everyone today'; };
+function goAlone(mode) { $('toast').hidden = true; store.set('ne_alone', mode); socket.emit('alone', { mode, name: store.get('ne_name') || '', token, saved: savedRun(mode) }); }
+socket.on('played', () => { store.set('ne_alone', null); DO.boards(); toast('You’ve already played today.'); });
+const SCORING = mode => `<ul class="score-list"><li><b>−1</b><span>for each 1 you’re away from the target, up to −15. No answer is −15.</span></li><li><b>+5</b><span>for hitting it exactly.</span></li><li><b>+1</b><span>for each card you leave out, if you’re within 5.</span></li></ul><p>You start with 30 points. Reach 0 and you’re out.</p>${mode === 'daily' ? '' : `<p>${mode ? '' : '<b>Solo run:</b> '}Every 5 puzzles it gets harder: each 1 away costs 1 more, and the clock is 10 seconds shorter. You can’t go above 30.</p>`}`;
+function soloSheet(mode) {
+  const p = savedRun(mode), on = p && p.log.length && !(readJson('ne_run_' + mode) || {}).over;
+  if (on) return goAlone(mode);
+  openDialog(`<h2>${mode === 'daily' ? 'Daily puzzles' : 'Solo run'}</h2><p style="margin-bottom:10px">${mode === 'daily' ? '5 puzzles, the same for everyone today. You get one go. Finish with as many points as you can.' : 'Clear as many puzzles as you can before you run out of points.'}</p>${SCORING(mode)}<button class="btn tape" style="width:100%;margin-top:14px" data-do="gosolo" data-solo="${mode}">Start</button>`);
+}
+function soloBanner() {
+  const s = st, T = { intro: 'New rule', solve: 'Solving', reveal: 'Result', over: s.mode === 'daily' ? 'Daily puzzles' : 'Solo run' }[s.phase], sub = s.phase === 'solve' && s.times > 1 ? `Each 1 away costs ${s.times} points now.` : '';
+  return (s.rounds && s.phase !== 'over' ? `<ol class="steps">${Array.from({ length: s.rounds }, (_, i) => `<li class="${i + 1 < s.round ? 'was' : i + 1 === s.round ? 'now' : ''}" ${i + 1 === s.round ? 'aria-current="step"' : ''}>${i + 1}</li>`).join('')}</ol>` : '') + `<h2>${T}</h2>${sub ? `<p>${sub}</p>` : ''}`;
+}
+function soloScore() {
+  const s = st, w = Math.min(100, s.life / s.start * 100);
+  return `<div class="you"><span class="nm">Points</span><b class="${s.life <= 10 ? 'low' : ''}">${s.life}</b></div><div class="meter" role="img" aria-label="${s.life} points. You’re out at 0."><i style="width:${w}%" class="${s.life <= 10 ? 'low' : ''}"></i></div>${s.mode === 'run' ? `<div><span class="nm">Cleared</span><b>${s.cleared}</b></div>` : ''}`;
+}
+const soloWorth = () => st.sub ? `<p class="small">Worth ${signed0(Core.soloPoints(st.rules, st.sub.distance, st.sub.cards, st.times, st.handSize).total)} points. Lock it in when you’re happy.</p>` : '';
+function soloStage() {
+  const s = st, r = s.result;
+  if (s.phase === 'intro') return '<h2>Ready?</h2><p style="font-size:18px">Your cards, the target and the clock start when you’re ready.</p>';
+  if (s.phase === 'over') return soloOver();
+  const u = r.sub, line = (t, n, c = '') => `<li class="${c}"><span>${t}</span><b>${signed0(n)}</b></li>`;
+  return `<h2>${!u ? 'No answer' : u.distance ? u.distance + ' away' : 'Exact!'}</h2>
+    ${u ? `<p style="font-size:19px"><b>${esc(u.text)}${u.text === String(u.value) ? '' : ' = ' + u.value}</b></p><p>${handHtml(s.hand, u.used)}</p>` : `<p>${handHtml(s.hand, [])}</p>`}
+    <ul class="sums">${r.lose ? line(u ? u.distance + ' away' + (r.times > 1 ? ` × ${r.times}` : '') + (r.lose === s.rules.maxLoss ? ' (the most you can lose)' : '') : 'No answer', -r.lose) : ''}${r.exact ? line('Exact', r.exact) : ''}${r.spare ? line(plural(r.spare, 'card') + ' left out', r.spare) : ''}${line(`Points: ${r.before} → ${r.after}`, r.total, 'sum')}</ul>
+    ${s.mode === 'run' && r.before + r.total > r.after && r.after === s.start ? '<p class="small">30 is the most you can hold in a solo run.</p>' : ''}${s.life <= 0 ? '<p><b>You’re out of points.</b></p>' : ''}
+    <p class="small">${u && r.total >= r.best.points ? 'That was the best possible score.' : `Best possible: <b>${esc(r.best.text)}${r.best.text === String(r.best.value) ? '' : ' = ' + r.best.value}</b>, ${signed0(r.best.points)} points`}</p>`;
+}
+function soloOver() {
+  const s = st, daily = s.mode === 'daily', out = s.life <= 0;
+  return `<h2 style="font-size:44px">${daily ? (out ? 'Out on puzzle ' + s.round : plural(s.life, 'point')) : plural(s.cleared, 'puzzle') + ' cleared'}</h2><p>${daily ? (out ? 'You ran out of points. New puzzles in ' : 'You finished all 5. New puzzles in ') + inHours(s.next) + '.' : 'Time spent solving: ' + mmss(s.ms) + '.'}</p>
+    <ol class="tally">${s.rows.slice(-10).map(x => `<li><span>${x.i}</span><span><b>${x.targets.join(' or ')}</b>${x.card ? ' · ' + esc(x.card) : ''}<br>${x.text ? esc(x.text) + ', ' + away(x.distance) : 'No answer'}</span><b>${signed0(x.total)}</b></li>`).join('')}</ol>
+    <div class="acts"><button class="btn go" data-do="boards" data-tab="${daily ? 'daily' : 'run'}">Leaderboard</button>${daily ? '' : '<button class="btn tape" data-do="again1">Play again</button>'}<button class="btn" data-do="home">Home</button></div>`;
+}
+// ---------- leaderboards ----------
+let board = null, boardTab = 'daily';
+function askBoard() { socket.emit('board', { which: boardTab, token }); }
+socket.on('board', b => { if (b.which === boardTab) { board = b; if (screen === 'board') render(); } });
+function boardScreen() {
+  const b = board, run = boardTab === 'run', none = { daily: 'Nobody has finished today’s puzzles yet.', yesterday: 'Nobody finished yesterday’s puzzles.', run: 'No solo runs yet.' }[boardTab];
+  return `<header class="hero slim"><h1>Leaderboard</h1><div class="ticks"></div></header><main class="sheet"><div class="seg" role="group" aria-label="Which leaderboard">${[['daily', 'Today'], ['yesterday', 'Yesterday'], ['run', 'Solo run']].map(([k, t]) => `<button class="btn ${boardTab === k ? 'on' : ''}" data-tab="${k}" aria-pressed="${boardTab === k}">${t}</button>`).join('')}</div>
+    <p class="small">${run ? 'Everyone’s best run. Level on puzzles? The quicker one is ahead.' : `Points after 5 puzzles. Level on points? The quicker one is ahead.${b && boardTab === 'daily' ? ' New puzzles in ' + inHours(b.next) + '.' : ''}`}</p>
+    ${!b ? '<p>Loading…</p>' : !b.rows.length ? `<p>${none}</p>` : `<ol class="board">${b.rows.map((r, i) => `${i && r.place > b.rows[i - 1].place + 1 && r.you && i === b.rows.length - 1 && b.total > i + 1 ? '<li class="gap" aria-hidden="true">…</li>' : ''}<li class="${r.you ? 'you' : ''}"><span class="place">${r.place}</span><span class="who">${esc(r.name)}${r.you ? ' (you)' : ''}</span><span class="t">${!run && r.score <= 0 ? 'Out on ' + (r.cleared + 1) : mmss(r.ms)}</span><b>${run ? r.cleared : r.score}</b></li>`).join('')}</ol><p class="small">${plural(b.total, 'player')}</p>`}
+    ${boardTab === 'daily' && !dailyDone() ? '<button class="btn tape" data-do="daily2">Play today’s puzzles</button>' : ''}<button class="btn" data-do="home">Home</button></main>`;
+}
 
 function drawClock() {
   if (screen !== 'game' || !st) return; const n = $('needle'), c = $('clock'); if (!n) return;
@@ -544,7 +634,7 @@ const RANKS = () => `<ol class="rank">
 <li><span class="k">3</span><div><b>Best combo in the cards you used</b><div class="ex"><span>${cs('1H 2H 3H')} suited run</span><span><span class="beats">beats</span> ${cs('2S 5S 10S')} flush, 3 of a suit</span><span><span class="beats">beats</span> ${cs('1C 2D 3S')} run, 3 in a row</span><span><span class="beats">beats</span> no combo</span></div></div></li>
 <li><span class="k">4</span><div><b>Most cards in the target’s suit</b><div class="ex"><span>Target suit <b class="S" style="display:inline">${GLYPH.S}</b></span><span>${cs('4S 1S 2D')} 2 spades</span><span><span class="beats">beats</span> ${cs('4H 1S 2D')} 1 spade</span></div></div></li>
 <li><span class="k">5</span><div><b>Still level? Both win</b></div></li></ol>`;
-const HELP = () => { const mode = st ? st.mode : room ? room.mode : 'points', P = `<h3>Points mode</h3><div class="pts">${[['1st', 5], ['2nd', 3], ['3rd', 2], ['4th', 1], ['Rest', 0]].map(x => `<span><b>${x[1]}</b>${x[0]}</span>`).join('')}</div><p style="margin-top:8px">Most points after 6 rounds wins. The last round counts double.</p>`,
+const HELP = () => { const mode = st && !st.solo ? st.mode : room ? room.mode : 'points', P = `<h3>Points mode</h3><div class="pts">${[['1st', 5], ['2nd', 3], ['3rd', 2], ['4th', 1], ['Rest', 0]].map(x => `<span><b>${x[1]}</b>${x[0]}</span>`).join('')}</div><p style="margin-top:8px">Most points after 6 rounds wins. The last round counts double.</p>`,
   B = `<h3>Betting mode</h3><p>You start with 10 chips. The best answer takes the pot, and most chips after 6 rounds wins.</p><ul><li><b>Blinds.</b> In a small blind round everyone pays 1 chip. In a big blind round you pay 2 to play, or sit out for free.</li><li><b>Bet.</b> You see 3 cards (1 big, 2 small) and the target, then check, bet, call, raise or fold. Your other big and small card come after.</li><li><b>All in.</b> You win from each player only as much as you put in. The rest is a side pot.</li><li><b>No chips?</b> The bank pays your blind, so nobody is knocked out.</li></ul>`;
   return `<h2>How to play</h2>
 <button class="btn tape" style="width:100%;margin-bottom:12px" data-do="tut">Quick tutorial</button>
@@ -552,7 +642,8 @@ const HELP = () => { const mode = st ? st.mode : room ? room.mode : 'points', P 
 <h3>Making an answer</h3><ul><li>Use as many of your 5 cards as you like, each once.</li><li>Put cards in a row to make a bigger number: 4, 1 and 1 make 411. Tap one, then the next.</li><li>Tap a sign in between to use + − × ÷. Every step must be a whole number, 1 or more.</li><li>Results can go in a row too. Make 3 × 4 = 12, then tap 5 to get 125. It’s written (3 × 4) & 5.</li><li>To leave a yellow number and start another, tap it once first.</li></ul>
 <h3>What wins</h3><p>Go down the list only if players are level.</p>${RANKS()}
 <h3>Mystery cards</h3><p>Each round opens with a card that changes one rule. Tap it at the top of the screen to read it again.</p>
-${mode === 'points' ? P + B : B + P}`; };
+${mode === 'points' ? P + B : B + P}
+<h3>On your own</h3>${SCORING()}`; };
 function openDialog(html) { const d = $('dlg'); d.innerHTML = html + '<div class="acts" style="margin-top:14px"><button class="btn go" data-do="close">Close</button></div>'; if (!d.open) d.showModal(); d.scrollTop = 0; }
 
 const nameNow = () => { const n = $('name').value.trim(); if (!n) { toast('Type your name first.'); $('name').focus(); return null; } store.set('ne_name', n); return n; };
@@ -563,7 +654,15 @@ const DO = {
   help() { openDialog(HELP()); },
   ranks() { openDialog('<h2>What wins?</h2><p>Go down the list only if players are level.</p>' + RANKS()); },
   feed() { openDialog('<h2>Game log</h2><div class="feed">' + feed.slice().reverse().map(feedLine).join('') + '</div>'); },
-  menu() { openDialog(`<h2>Table ${st.code}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="help">How to play</button><a class="btn" href="/log/${st.code}" download>Save game data</a><button class="btn" data-do="leave">Leave table</button></div><p class="small">Version ${st.version}</p>`); },
+  daily() { const name = nameNow(); if (!name) return; const go = () => soloSheet('daily'); if (dailyDone()) return DO.boards(); knowsHow() ? go() : firstTry(go); },
+  run() { const name = nameNow(); if (!name) return; const go = () => soloSheet('run'); knowsHow() ? go() : firstTry(go); },
+  gosolo(b) { $('dlg').close(); goAlone(b.dataset.solo); },
+  boards(b) { board = null; boardTab = b && b.dataset.tab || 'daily'; screen = 'board'; if ($('dlg').open) $('dlg').close(); askBoard(); render(); window.scrollTo(0, 0); },
+  home() { if (st && st.solo) socket.emit('leave'); else { screen = 'home'; render(); } },
+  scoring() { openDialog('<h2>Scoring</h2>' + SCORING(st && st.mode)); },
+  giveup() { $('dlg').close(); act('giveup'); }, again1() { goAlone('run'); },
+  daily2() { if (!store.get('ne_name')) { DO.home(); return toast('Type your name first.'); } knowsHow() ? soloSheet('daily') : firstTry(() => soloSheet('daily')); },
+  menu() { if (st.solo) return openDialog(`<h2>${st.mode === 'daily' ? 'Daily puzzles' : 'Solo run'}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="help">How to play</button>${st.mode === 'run' && !st.last ? '<button class="btn" data-do="giveup">End this run now</button>' : ''}<button class="btn" data-do="leave">Leave</button></div><p class="small" style="margin-top:10px">${st.last ? '' : `Your place is kept if you leave${st.phase === 'solve' ? ', but the clock keeps running' : ''}.`} Version ${st.version}</p>`); openDialog(`<h2>Table ${st.code}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="help">How to play</button><a class="btn" href="/log/${st.code}" download>Save game data</a><button class="btn" data-do="leave">Leave table</button></div><p class="small">Version ${st.version}</p>`); },
   close() { $('dlg').close(); },
   leave() { if ($('dlg').open) $('dlg').close(); socket.emit('leave'); },
   async share(b) { const url = b.dataset.link; try { if (navigator.share) await navigator.share({ title: 'Near Enough', text: 'Join my table', url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } } catch (e) { if (e.name !== 'AbortError') toast(url); } },
@@ -578,6 +677,7 @@ const DO = {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
   if (d.do) DO[d.do](b);
+  else if (d.tab && screen === 'board') { boardTab = d.tab; board = null; askBoard(); render(); }
   else if (d.tut !== undefined) tapTut(d.tut);
   else if (d.tile) tapTile(+d.tile); else if (d.op) tapOp(d.op);
   else if (d.bet) act('bet', { what: d.bet, to: raiseTo });
