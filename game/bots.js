@@ -19,7 +19,7 @@ function strength(g, p, samples) {
   const have = G.holding(g, p), pool = unseen(have), need = HAND - have.length; let win = 0; const dist = [];
   for (let i = 0; i < samples; i++) {
     const d = shuffled(pool).map((c, j) => ({ ...c, id: 'x' + j }));
-    const mine = p.sub && g.phase === 'bet2' ? p.sub : look(g, have.concat(d.slice(0, need))), theirs = look(g, d.slice(need, need + HAND));
+    const mine = p.sub && (g.phase === 'bet2' || g.phase === 'claim') ? p.sub : look(g, have.concat(d.slice(0, need))), theirs = look(g, d.slice(need, need + HAND));
     const a = mine ? mine.key : worst, b = theirs ? theirs.key : worst, c = C.cmp(a, b);
     win += c < 0 ? 1 : c === 0 ? 0.5 : 0; dist.push(a[0]);
   }
@@ -77,4 +77,5 @@ function solve(g, p) {
   }
   if (r) G.submit(g, p, r.tree);
 }
-module.exports = { choose, bet, bid, back, spare, market, solve };
+function claim(g, p) { return !!p.sub && field(g, strength(g, p, 30).win) > 0.42; }   // worth it above 40%
+module.exports = { claim, choose, bet, bid, back, spare, market, solve };

@@ -14,12 +14,20 @@ function freshDeck() {
 }
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const chips = n => n + (n === 1 ? ' chip' : ' chips');
+const pts = n => n + (n === 1 || n === -1 ? ' point' : ' points');
+
+// Six rounds' worth of mystery cards that suit the mode and the number of players.
+function mysteryDeck(mode, n) {
+  const d = shuffle(cfg.mystery.filter(m => (!m.only || m.only === mode) && n >= (m.minPlayers || 0)));
+  for (const i of [0, 1]) if (d[i].later) { const j = d.findIndex((m, k) => k > 1 && !m.later); [d[i], d[j]] = [d[j], d[i]]; }
+  return d;
+}
 
 function newGame(seats, opts) {
   const g = {
-    players: seats.map(s => ({ id: s.id, name: s.name, bot: !!s.bot, chips: cfg.startingChips, hand: [], folded: false, put: 0 })),
+    players: seats.map(s => ({ id: s.id, name: s.name, bot: !!s.bot, chips: cfg.startingChips, points: 0, hand: [], folded: false, put: 0 })), mode: (opts && opts.mode) || cfg.mode,
     maxBet: opts && opts.maxBet != null ? opts.maxBet : cfg.maxBet, round: 0, rounds: cfg.rounds, dealer: rint(seats.length), carry: 0, pot: 0, bank: 0,
-    mysteryDeck: (opts && opts.mystery) ? opts.mystery.map(id => cfg.mystery.find(m => m.id === id)) : shuffle(cfg.mystery.slice()),
+    mysteryDeck: (opts && opts.mystery) ? opts.mystery.map(id => cfg.mystery.find(m => m.id === id)) : mysteryDeck((opts && opts.mode) || cfg.mode, seats.length),
     feed: [], records: [], phase: 'new', result: null,
   };
   g.dealer = (g.dealer + g.players.length - 1) % g.players.length;
@@ -43,10 +51,14 @@ function startRound(g) {
   g.shared = null; g.result = null; g.bid = null; g.offers = []; g.turn = null; g.secondDone = false;
   g.pot = g.carry; g.carry = 0;
   const m = mods(g);
-  g.big = g.mystery.blind > 1; g.first = null;
-  g.rec = { round: g.round, mystery: g.mystery.name, blind: g.mystery.blind, bets: [], submissions: [] };
+  const betting = g.mode === 'betting';
+  g.blind = g.mystery.blind * (g.round > g.rounds - 2 ? cfg.lateBlindTimes : 1);
+  g.big = betting && g.mystery.blind > 1; g.first = null; g.claimed = false;
+  g.rule = !betting && g.mystery.pointsRule || g.mystery.rule;
+  g.rec = { round: g.round, mystery: g.mystery.name, mode: g.mode, blind: betting ? g.blind : undefined, bets: [], submissions: [] };
   for (const p of g.players) {
-    Object.assign(p, { hand: [], folded: false, put: 0, acted: false, sub: null, done: false, passId: null, backed: undefined, passedBid: false, paid: 0, choice: null, sat: false, last: null, raised: false });
+    Object.assign(p, { hand: [], folded: false, put: 0, acted: false, sub: null, done: false, passId: null, backed: undefined, passedBid: false, paid: 0, choice: null, sat: false, last: null, raised: false, claim: null });
+    if (!betting) continue;                // points mode: cards and target stay hidden until everyone is ready
     if (!g.big) payBlind(g, p);
     deal(g, p, cfg.firstDeal);
   }
@@ -55,17 +67,21 @@ function startRound(g) {
   g.targets = T; g.suit = cfg.suits[rint(4)];
   g.rec.targets = T; g.rec.suit = g.suit;
   g.phase = 'intro';
-  say(g, 'Round ' + g.round + ': ' + g.mystery.name + '. ' + (g.big ? 'Big blind: ' + chips(g.mystery.blind) + ' to play.' : 'Small blind: everyone pays ' + chips(g.mystery.blind) + '.') + ' Target ' + g.targets.join(' or ') + ' ' + { S: '♠', H: '♥', D: '♦', C: '♣' }[g.suit] + '.', { k: 'round' });
+  g.targetText = 'Target ' + g.targets.join(' or ') + ' ' + { S: '♠', H: '♥', D: '♦', C: '♣' }[g.suit] + '.';
+  say(g, 'Round ' + g.round + ': ' + g.mystery.name + '.' + (!betting ? (lastDouble(g) > 1 ? ' Last round: points count ' + (lastDouble(g) === 2 ? 'double.' : lastDouble(g) + ' times.') : '')
+    : (g.big ? ' Big blind: ' + chips(g.blind) + ' to play.' : ' Small blind: everyone pays ' + chips(g.blind) + '.') + ' ' + g.targetText), { k: 'round' });
 }
+const lastDouble = g => g.mode === 'points' && g.round === g.rounds ? cfg.lastRoundTimes : 1;
 // Nobody is ever knocked out: if you can't cover the blind, the bank pays the rest.
 function payBlind(g, p) {
-  const b = g.mystery.blind, own = Math.min(p.chips, b);
+  const b = g.blind, own = Math.min(p.chips, b);
   p.chips -= own; g.bank += b - own; g.pot += b; p.paid += b;
 }
 // Big blind rounds: see 3 cards and the target, then pay to play or sit out for free.
 function choose(g, p, play) { if (g.phase === 'intro' && g.big) p.choice = !!play; }
 function afterIntro(g) {
   if (g.phase !== 'intro') return;
+  if (g.mode === 'points') { say(g, g.targetText); for (const p of g.players) deal(g, p, cfg.firstDeal); return secondDeal(g); }
   if (g.big) {
     for (const p of g.players) if (p.choice) payBlind(g, p); else { p.folded = true; p.sat = true; }
     const inn = live(g);
@@ -258,7 +274,12 @@ function endSolve(g) {
   if (g.phase !== 'solve') return;
   if (g.lateDue) dealLate(g);
   if (mods(g).secondBet && !g.secondDone) { g.secondDone = true; say(g, 'Answers are locked. One more round of betting.'); startBetting(g, 'bet2'); }
+  else if (mods(g).claim) { g.phase = 'claim'; say(g, 'Answers are locked. Who thinks they’re closest?'); }
   else reveal(g);
+}
+function claim(g, p, yes) {
+  if (g.phase !== 'claim') return 'Too late to choose';
+  p.claim = !!yes; if (g.players.every(q => q.claim !== null)) reveal(g); return null;
 }
 
 // ---------- reveal ----------
@@ -286,7 +307,49 @@ function sidePots(g, good) {
   });
   return pots;
 }
+const showRow = (g, p) => p.sub
+  ? { id: p.id, hand: holding(g, p), text: p.sub.text, value: p.sub.value, used: p.sub.used, distance: p.sub.key[0], cards: p.sub.used.length, combo: C.combo(p.sub.used), suited: -p.sub.key[3] }
+  : { id: p.id, none: true, hand: holding(g, p) };
+const sayRow = (g, r, more) => say(g, byId(g, r.id).name + (r.none ? ' has no answer.' : ': ' + r.text + (r.text === String(r.value) ? '' : ' = ' + r.value) + ', ' + (r.distance ? r.distance + ' away' : 'exact') + '. ' + r.cards + (r.cards === 1 ? ' card' : ' cards') + (r.combo ? ', ' + C.COMBO[r.combo].toLowerCase() : '') + '.') + (more || ''), { k: 'show', hand: r.hand, used: r.none ? [] : r.used.map(c => c.id) });
+
+function revealPoints(g) {
+  const m = mods(g), notes = [], before = new Map(g.players.map(p => [p.id, p.points]));
+  const good = g.players.filter(p => p.sub).sort((a, b) => C.cmp(a.sub.key, b.sub.key)), none = g.players.filter(p => !p.sub);
+  const first = good.filter(p => C.cmp(p.sub.key, good[0].sub.key) === 0), times = (m.times || 1) * lastDouble(g);
+  const low = Math.min(...before.values()), level = [...before.values()].every(x => x === low);
+  const rows = good.concat(none).map(p => {
+    const r = showRow(g, p), add = (t, n) => { if (n) { r.parts.push([t, n]); r.points += n; } };
+    r.points = 0; r.parts = []; r.place = p.sub ? good.findIndex(q => C.cmp(q.sub.key, p.sub.key) === 0) + 1 : 0;
+    if (r.place) {
+      add('Place', m.onlyFirst ? (r.place === 1 ? m.onlyFirst : 0) : cfg.points[r.place - 1] || 0);
+      if (m.exactBonus && !r.distance) add('Bullseye', m.exactBonus);
+      if (m.flushBonus && r.combo >= 2) add(C.COMBO[r.combo], m.flushBonus);
+      if (m.underdog && !level && before.get(p.id) === low) add('Underdog', r.points * (m.underdog - 1));
+    }
+    if (m.claim && p.claim) add(r.place === 1 ? 'Backed yourself' : 'Wrong call', r.place === 1 ? m.claim[0] : -m.claim[1]);
+    r.claim = m.claim ? !!p.claim : undefined;
+    if (times > 1) add(times === 2 ? 'Double' : 'Times ' + times, r.points * (times - 1));
+    return r;
+  });
+  if (m.steal) for (const p of first) {
+    const rival = rows.filter(r => !first.some(f => f.id === r.id)).sort((a, b) => before.get(b.id) - before.get(a.id) || rows.indexOf(b) - rows.indexOf(a))[0];
+    const n = rival ? Math.min(m.steal * times, before.get(rival.id) + rival.points) : 0; if (!n) continue;
+    const mine = rows.find(r => r.id === p.id); mine.parts.push(['Pickpocket', n]); mine.points += n; rival.parts.push(['Pickpocket', -n]); rival.points -= n;
+    notes.push(p.name + ' steals ' + pts(n) + ' from ' + byId(g, rival.id).name + '.');
+  }
+  for (const r of rows) { const p = byId(g, r.id), was = p.points; p.points = Math.max(0, was + r.points); r.points = p.points - was; r.total = p.points; }
+  let decided = 'Nobody had an answer';
+  if (good.length === 1) decided = 'The only answer';
+  else if (first.length > 1) decided = 'Level on everything: both score';
+  else if (good.length) { const a = good[0].sub.key, b = good[1].sub.key; decided = TIER[a.findIndex((x, i) => x !== b[i])]; }
+  g.result = { type: 'points', winners: first.map(p => p.id), wins: {}, rows, decided, notes, pot: 0 };
+  for (const r of rows) sayRow(g, r, ' ' + (r.points < 0 ? 'Loses ' + pts(-r.points) : 'Scores ' + r.points) + '.');
+  if (first.length) say(g, first.map(p => p.name).join(' and ') + (first.length > 1 ? ' are' : ' is') + ' closest. ' + decided + '.', { k: 'win' });
+  for (const n of notes) say(g, n);
+  finish(g);
+}
 function reveal(g) {
+  if (g.mode === 'points') return revealPoints(g);
   const m = mods(g), notes = [];
   const inn = solvers(g), good = inn.filter(p => p.sub).sort((a, b) => C.cmp(a.sub.key, b.sub.key));
   const winners = good.filter(p => C.cmp(p.sub.key, good[0].sub.key) === 0);
@@ -326,26 +389,26 @@ function reveal(g) {
     if (m.flushBonus && C.combo(p.sub.used) >= 2) { p.chips += m.flushBonus; g.bank += m.flushBonus; notes.push(p.name + ' won with a ' + C.COMBO[C.combo(p.sub.used)].toLowerCase() + ': +' + chips(m.flushBonus) + '.'); }
   }
   if (g.carry && result.winners.length) notes.push(chips(g.carry) + ' left over ' + (g.carry === 1 ? 'goes' : 'go') + ' into the next pot.');
-  result.rows = good.concat(inn.filter(p => !p.sub)).map(p => p.sub
-    ? { id: p.id, hand: holding(g, p), text: p.sub.text, value: p.sub.value, used: p.sub.used, distance: p.sub.key[0], cards: p.sub.used.length, combo: C.combo(p.sub.used), suited: -p.sub.key[3] }
-    : { id: p.id, none: true, hand: holding(g, p) });
-  for (const r of result.rows) say(g, byId(g, r.id).name + (r.none ? ' has no answer.' : ': ' + r.text + (r.text === String(r.value) ? '' : ' = ' + r.value) + ', ' + (r.distance ? r.distance + ' away' : 'exact') + '. ' + r.cards + (r.cards === 1 ? ' card' : ' cards') + (r.combo ? ', ' + C.COMBO[r.combo].toLowerCase() : '') + '.'), { k: 'show', hand: r.hand, used: r.none ? [] : r.used.map(c => c.id) });
+  result.rows = good.concat(inn.filter(p => !p.sub)).map(p => showRow(g, p));
+  for (const r of result.rows) sayRow(g, r);
   g.result = result; finish(g);
   const got = Object.entries(result.wins).map(([id, n]) => byId(g, id).name + ' wins ' + chips(n) + '.');
   say(g, (got.join(' ') + ' ' + cap(result.decided) + '.').trim(), { k: 'win' });
   for (const n of notes) say(g, n);
 }
+const score = (g, p) => g.mode === 'points' ? p.points : p.chips;
 function finish(g) {
   const r = g.result;
   g.phase = 'reveal'; g.turn = null;
-  Object.assign(g.rec, { result: r.type, decidedBy: r.decided, winners: r.winners.map(id => byId(g, id).name), pot: r.pot, folded: g.players.filter(p => p.folded).map(p => p.name), chips: Object.fromEntries(g.players.map(p => [p.name, p.chips])) });
+  Object.assign(g.rec, { result: r.type, decidedBy: r.decided, winners: r.winners.map(id => byId(g, id).name), pot: r.pot, folded: g.players.filter(p => p.folded).map(p => p.name), [g.mode === 'points' ? 'points' : 'chips']: Object.fromEntries(g.players.map(p => [p.name, score(g, p)])) });
+  if (r.type === 'points') g.rec.scored = Object.fromEntries(r.rows.map(x => [byId(g, x.id).name, x.points]));
   g.records.push(g.rec);
 }
 function next(g) {
   if (g.phase !== 'reveal') return;
   if (g.round >= g.rounds) {
-    g.phase = 'over'; const top = Math.max(...g.players.map(p => p.chips));
-    g.champions = g.players.filter(p => p.chips === top).map(p => p.id);
+    g.phase = 'over'; const top = Math.max(...g.players.map(p => score(g, p)));
+    g.champions = g.players.filter(p => score(g, p) === top).map(p => p.id);
   } else startRound(g);
 }
 
@@ -359,6 +422,7 @@ function timeUp(g) {
   else if (g.phase === 'pass') finishPass(g);
   else if (g.phase === 'market') startSolve(g);
   else if (g.phase === 'solve') endSolve(g);
+  else if (g.phase === 'claim') reveal(g);
 }
 
-module.exports = { newGame, order, say, choose, raiseMax, byId, live, holding, solvers, mods, betOptions, bidMax, solveSeconds, afterIntro, bet, bid, back, choosePass, offer, reply, accept, submit, setDone, dealLate, endSolve, next, timeUp, cfg };
+module.exports = { newGame, score, claim, mysteryDeck, order, say, choose, raiseMax, byId, live, holding, solvers, mods, betOptions, bidMax, solveSeconds, afterIntro, bet, bid, back, choosePass, offer, reply, accept, submit, setDone, dealLate, endSolve, next, timeUp, cfg };

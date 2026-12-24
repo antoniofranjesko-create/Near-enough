@@ -4,8 +4,8 @@ const assert = require('assert'), G = require('../game/engine'), B = require('..
 const games = +process.argv[2] || 150, seen = {}, decided = {}, acts = {}; let rounds = 0, folds = 0, ins = 0, foldWins = 0;
 const rnd = n => Math.floor(Math.random() * n), total = g => g.players.reduce((s, p) => s + p.chips, 0) + g.pot + g.carry;
 for (let i = 0; i < games; i++) {
-  const n = 3 + i % 4, g = G.newGame(Array.from({ length: n }, (_, k) => ({ id: 'p' + k, name: 'P' + k, bot: true })), { maxBet: G.cfg.maxBets[i % 4] });
-  g.players.forEach((p, k) => { p.sharp = k % 2; if (i % 3 === 0) p.chips = rnd(4); });
+  const n = 2 + i % 5, mode = i % 2 ? 'betting' : 'points', g = G.newGame(Array.from({ length: n }, (_, k) => ({ id: 'p' + k, name: 'P' + k, bot: true })), { mode, maxBet: G.cfg.maxBets[(i >> 1) % 4] });
+  g.players.forEach((p, k) => { p.sharp = k % 2; if (i % 6 === 3) p.chips = rnd(4); });
   const start = total(g) - g.bank; let guard = 0;
   const check = where => {
     const backed = g.phase === 'callit' || ['pass', 'market', 'solve', 'bet', 'bet2'].includes(g.phase) ? g.players.filter(p => p.backed).length : 0;
@@ -24,6 +24,7 @@ for (let i = 0; i < games; i++) {
     else if (g.phase === 'callit') assert.equal(G.back(g, p, B.back(g, p)), null);
     else if (g.phase === 'pass') { for (const q of G.live(g)) if (g.phase === 'pass') G.choosePass(g, q, B.spare(g, q).id); }
     else if (g.phase === 'market') { for (let k = 0; k < 12; k++) for (const q of G.live(g)) B.market(g, q); G.timeUp(g); }
+    else if (g.phase === 'claim') { for (const q of g.players) if (g.phase === 'claim') assert.equal(G.claim(g, q, B.claim(g, q)), null); }
     else if (g.phase === 'solve') {
       if (g.lateDue) G.dealLate(g);
       for (const q of G.live(g)) assert.equal(G.holding(g, q).length, G.cfg.firstDeal + G.cfg.secondDeal, g.mystery.id);
@@ -31,7 +32,7 @@ for (let i = 0; i < games; i++) {
     } else if (g.phase === 'reveal') {
       rounds++; folds += g.players.filter(q => q.folded).length; ins += n;
       if (g.result.type === 'fold') foldWins++; else { const d = g.mystery.id === 'auction' ? 'auction' : g.result.decided; decided[d] = (decided[d] || 0) + 1; }
-      check('reveal'); G.next(g);
+      check('reveal'); assert(!g.mystery.only || g.mystery.only === mode); assert(g.players.every(q => q.points >= 0)); assert(!(g.mystery.later && g.round < 3)); if (mode === 'points') assert.equal(g.result.type, 'points'); G.next(g);
     }
   }
   assert.equal(g.records.length, 6); assert(g.champions.length); assert.equal(g.carry, 0);

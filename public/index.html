@@ -44,10 +44,10 @@ h1,h2,p{margin:0}
 .seats li{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:10px;padding:8px 14px;min-height:50px;font-weight:600}
 
 /* table */
-.st-intro{--stage:#5E3CA6}.st-bet,.st-bet2,.st-auction{--stage:#187044}.st-callit,.st-pass,.st-market{--stage:#A84600}.st-solve{--stage:#1659B5}.st-reveal{--stage:#B3203A}.st-over{--stage:#14213D}
+.st-intro{--stage:#5E3CA6}.st-bet,.st-bet2,.st-auction{--stage:#187044}.st-callit,.st-pass,.st-market,.st-claim{--stage:#A84600}.st-solve{--stage:#1659B5}.st-reveal{--stage:#B3203A}.st-over{--stage:#14213D}
 #frame{position:fixed;top:0;bottom:0;left:50%;width:100%;max-width:560px;transform:translateX(-50%);border:6px solid var(--stage);pointer-events:none;z-index:9}
-.banner{background:var(--stage);color:#fff;padding:7px 16px 9px}
-.steps{display:flex;gap:5px;list-style:none;margin:0 0 6px;padding:0;font-size:13px;font-weight:600}
+.banner{background:var(--stage);color:#fff;padding:6px 16px 9px}
+.steps{display:flex;gap:5px;list-style:none;margin:0 0 4px;padding:0;font-size:13px;font-weight:600}
 .steps li{flex:1;border-top:4px solid #ffffff59;padding-top:3px;opacity:.8;white-space:nowrap}
 .steps li.was{border-color:#ffffffb0}.steps li.now{border-color:#fff;opacity:1;font-weight:700}
 .banner h2{font:700 30px/1 var(--num)}
@@ -59,7 +59,9 @@ h1,h2,p{margin:0}
 .target{display:flex;align-items:baseline;gap:12px;font:700 66px/.92 var(--num);min-height:61px}
 .target .or{font-size:24px}.target .suit{font-size:46px}
 .target .clock{margin-left:auto;font-size:34px;font-variant-numeric:tabular-nums}
-.rule{font-size:15px;font-weight:600;margin-top:2px}
+.myst{display:flex;align-items:center;gap:9px;width:100%;margin-top:4px;padding:5px 10px 5px 5px;border:0;border-radius:9px;background:var(--ink);color:#fff;text-align:left;font-size:15px;font-weight:500;line-height:1.25;min-height:44px}
+.myst b{font-weight:700}.myst>span:nth-child(2){flex:1}
+.myst .em{flex:none;min-width:40px;height:34px;padding:0 6px;border-radius:6px;background:#fff;color:var(--ink);display:grid;place-items:center;font:700 19px/1 var(--num);white-space:nowrap}
 .ruler{position:relative;margin:6px -16px 0}
 .ruler i{position:absolute;bottom:0;width:4px;height:24px;background:var(--H);left:0;transition:left .25s linear}
 .players{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:8px 14px 4px}
@@ -76,14 +78,38 @@ h1,h2,p{margin:0}
 .chips{display:inline-flex;align-items:center;font-weight:700}
 .chips i{width:14px;height:14px;border-radius:50%;background:var(--tape);border:2px solid var(--ink);margin-right:-5px}
 .chips i:last-of-type{margin-right:5px}
-.potrow{display:flex;gap:6px;padding:2px 14px 4px;height:84px}
-.pot{flex:none;width:86px;background:var(--tape2);border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:600 14px/1.15 Barlow,sans-serif;text-align:center}
-.pot b{font:700 34px/1 var(--num)}
-.feed{flex:1;background:#fff;border-radius:9px;overflow-y:auto;padding:0 10px;font-size:14px;line-height:1.35;overscroll-behavior:contain}
+.score{display:flex;gap:6px;padding:8px 14px 4px}
+.score>*{flex:1;min-width:0;background:#fff;border:2px solid transparent;border-radius:9px;padding:4px 4px 5px;text-align:center;font-size:13.5px;line-height:1.2}
+.score .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.score b{display:block;font:700 27px/1 var(--num)}
+.score .you{border-color:var(--ink)}
+.score .out{background:transparent;color:var(--soft)}
+.score .potc{background:var(--tape2)}
+.bar{display:flex;align-items:center;gap:10px;margin:4px 14px 2px;padding:0 12px 0 0;border:0;border-radius:9px;background:#fff;min-height:44px;width:calc(100% - 28px);text-align:left;font-size:15px;overflow:hidden}
+.bar .p{align-self:stretch;display:grid;place-items:center;background:var(--tape2);padding:0 12px;font:700 22px/1 var(--num);white-space:nowrap}
+.bar .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .l{font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.feed{font-size:15px;line-height:1.4}
 .feed p{padding:3px 0;border-bottom:1px solid var(--paper);overflow-wrap:anywhere}
-.feed .round{font-weight:700;background:#DDE3EB;margin:0 -10px;padding:4px 10px}
+.feed .round{font-weight:700;background:#DDE3EB;padding:5px 10px}
 .feed .win{font-weight:700}
-#dlg .feed{overflow:visible;padding:0}#dlg .feed .round{margin:6px 0 0}
+.feed .round{margin:8px 0 0;border-radius:6px}
+/* the mystery card that opens each round */
+#pop{background:none;padding:14px;width:min(94vw,400px);overflow:visible;text-align:center}
+#pop::backdrop{background:#2B1C52e6}
+.mc{background:#fff;border-radius:18px;border:6px solid var(--tape);padding:16px 18px 20px;transform:rotate(-1.5deg);animation:flip .5s cubic-bezier(.2,.9,.3,1.1)}
+.mc .top{font-weight:600;color:var(--soft)}
+.mc .em{display:grid;place-items:center;background:var(--tape);border-radius:12px;margin:12px 0 14px;min-height:118px;font:700 74px/1 var(--num);padding:8px}
+.mc h2{font-size:46px;line-height:.95;margin:0 0 8px}
+.mc p{font-size:19px;font-weight:500;margin:0}
+.mc .more{margin-top:12px;padding-top:10px;border-top:2px dashed var(--line);font-size:16px;font-weight:600}
+#pop .btn{width:100%;margin-top:18px;min-height:54px;font-size:18px;border-color:#fff}
+@keyframes flip{from{transform:rotate(-1.5deg) rotateY(90deg) scale(.9)}}
+/* points */
+.pts{display:flex;gap:6px}.pts span{flex:1;background:var(--paper);border-radius:8px;text-align:center;padding:6px 2px;font-size:14px;font-weight:600}.pts b{display:block;font:700 28px/1 var(--num)}
+.place{flex:none;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:inline-grid;place-items:center;font:700 18px/1 var(--num);margin-right:8px}
+.res .gain{font:700 28px/1 var(--num)}
+.seg{display:flex;background:#DDE3EB;border-radius:12px;padding:4px;gap:4px}.seg .btn{flex:1;border-color:transparent;background:none}.seg .on{background:#fff;border-color:var(--ink)}
 .held{opacity:.45}
 .rank{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .rank li{display:grid;grid-template-columns:38px 1fr;gap:10px;background:var(--paper);border-radius:10px;padding:9px 10px 9px 8px}
@@ -139,7 +165,7 @@ dialog h2{font:700 32px/1 var(--num);margin:0 0 10px}
 dialog h3{font-size:17px;margin:16px 0 4px}
 dialog p,dialog ol,dialog ul{margin:0 0 6px}dialog ol,dialog ul{padding-left:20px}
 .off{background:var(--H);color:#fff;text-align:center;font-weight:600;padding:6px}
-@media (max-height:700px){.potrow{height:62px}.kicker{display:none}.pot b{font-size:26px}.banner h2{font-size:24px}.banner{padding:4px 16px 6px}.stage{padding-top:2px;gap:7px}.stage h2{font-size:26px}.deck{gap:7px;padding-top:8px}.pot{padding-top:2px}.target{font-size:50px;min-height:46px}.target .suit{font-size:36px}.tile{height:64px;font-size:32px}.players{padding-top:6px}}
+@media (max-height:700px){.kicker{display:none}.banner h2{font-size:24px}.mc .em{min-height:84px;font-size:54px}.mc h2{font-size:38px}.banner{padding:4px 16px 6px}.stage{padding-top:2px;gap:7px}.stage h2{font-size:26px}.deck{gap:7px;padding-top:8px}.target{font-size:50px;min-height:46px}.target .suit{font-size:36px}.tile{height:64px;font-size:32px}.players{padding-top:6px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -148,6 +174,7 @@ dialog p,dialog ol,dialog ul{margin:0 0 6px}dialog ol,dialog ul{padding-left:20p
 <div class="wrap" id="app"></div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <dialog id="dlg" aria-label="Details"></dialog>
+<dialog id="pop" aria-label="Mystery card"></dialog>
 <script src="/socket.io/socket.io.js"></script>
 <script src="/core.js"></script>
 <script>
@@ -155,12 +182,14 @@ dialog p,dialog ol,dialog ul{margin:0 0 6px}dialog ol,dialog ul{padding-left:20p
 const $ = id => document.getElementById(id), app = $('app');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const GLYPH = { S: '♠\uFE0E', H: '♥\uFE0E', D: '♦\uFE0E', C: '♣\uFE0E' }, SUIT = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
+const EMBLEM = { max3: '≤ 3', exact4: '= 4', all5: '5', longway: '5 > 4', sky: '2000', mix: '41 + 2', slide: '+ −', maths: '× ÷', under: '≤', two: '? or ?', pass: '1 →', market: '⇄', shared: '+1', late: '0:30', flush: '♥\uFE0E♥\uFE0E♥\uFE0E', auction: '± ?', second: 'Bet ×2', callit: '1 on ?', quick: '0:30', double: '×2', bullseye: '= 0', allin: '8 or 0', back: 'Me!', pickpocket: '2 ←', underdog: 'Last ×2' };
+const unit = n => plural(n, st.mode === 'points' ? 'point' : 'chip');
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
 let token = store.get('ne_token'); if (!token) { token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); store.set('ne_token', token); }
 const socket = io();
 let screen = 'home', room = null, st = null, clockEnd = null, clockTotal = null;
-let ws = { tiles: [], sel: null, op: null, hist: [], round: 0 }, pickId = null, bidVal = null, best = null, newCards = new Set(), feed = [], raiseTo = null;
+let ws = { tiles: [], sel: null, op: null, hist: [], round: 0 }, pickId = null, bidVal = null, best = null, newCards = new Set(), feed = [], raiseTo = null, popped = 0;
 const urlCode = (new URLSearchParams(location.search).get('table') || '').toUpperCase().slice(0, 4);
 
 let toastT; function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200); }
@@ -173,7 +202,7 @@ socket.on('oops', toast);
 socket.on('rejoinFail', () => { const was = screen; goHome(); if (was !== 'home') toast('That table has closed.'); });
 socket.on('replaced', () => { store.set('ne_room', null); toast('This seat is open in another tab.'); goHome(); });
 socket.on('left', goHome);
-socket.on('room', r => { room = r; store.set('ne_room', r.code); if (!r.started) { st = null; screen = 'lobby'; render(); } });
+socket.on('room', r => { room = r; store.set('ne_room', r.code); if (!r.started) { st = null; popped = 0; screen = 'lobby'; render(); } });
 socket.on('state', s => {
   const old = st; st = s; screen = 'game'; feed.length = s.feedAt; feed.push(...s.feed);
   if (s.turn !== s.you || !old || old.turn !== s.turn || old.phase !== s.phase) raiseTo = null;
@@ -181,8 +210,9 @@ socket.on('state', s => {
   if (!old || old.round !== s.round) { best = null; bidVal = null; pickId = null; }
   if (!old || old.phase !== s.phase) { pickId = null; if (s.phase === 'solve' && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(60); }
   syncTiles(); render();
+  if (s.phase === 'intro' && !s.ready) { if (popped !== s.round) { popped = s.round; popCard(true); } } else if ($('pop').open && $('pop').dataset.live) $('pop').close();
 });
-function goHome() { store.set('ne_room', null); room = st = null; screen = 'home'; render(); }
+function goHome() { store.set('ne_room', null); room = st = null; screen = 'home'; if ($('pop').open) $('pop').close(); render(); }
 
 // ---------- building an answer ----------
 const cards = () => st ? st.hand.concat(st.shared || []) : [];
@@ -235,12 +265,14 @@ function bidActs() {
 function introActs() {
   const me = st.players.find(p => p.id === st.you);
   if (st.ready) return '<button class="btn go" disabled>Waiting for the others…</button>';
-  if (!st.big) return '<button class="btn go" data-do="ready">I’m ready to bet</button>'.replace(' to bet', st.mystery.mods.auction ? '' : ' to bet');
+  if (!st.big) return `<button class="btn go" data-do="ready">I’m ready${st.mode === 'points' || st.mystery.mods.auction ? '' : ' to bet'}</button>`;
   return `<div class="acts"><button class="btn" data-play="">Sit out</button><button class="btn go" data-play="1">${me.chips ? 'Play for ' + plural(Math.min(me.chips, st.mystery.blind), 'chip') : 'Play for free'}</button></div>`;
 }
 function deckHtml() {
   const solving = st.phase === 'solve' && st.solver, choosing = !st.folded && (st.phase === 'pass' || st.phase === 'market');
   if (st.phase === 'reveal') return `<button class="btn go" data-do="ready" ${st.ready ? 'disabled' : ''}>${st.ready ? 'Waiting for the others…' : st.round < st.rounds ? 'Next round' : 'See final scores'}</button>`;
+  if (st.phase === 'intro' && !st.hand.length) return introActs();
+  if (st.phase === 'claim') return st.claim != null ? '<button class="btn go" disabled>Waiting for the others…</button>' : `<div class="acts"><button class="btn" data-claim="">No, play safe</button><button class="btn tape" data-claim="1">Yes, it’s me</button></div>`;
   if (!st.hand.length || st.phase === 'over') return '';
   if (st.phase === 'bet2') return st.turn === st.you ? betActs() : '';
   if (choosing) return '<div class="tiles">' + st.hand.map(c => `<button class="tile ${pickId === c.id ? 'sel' : ''}" data-pick="${c.id}" aria-pressed="${pickId === c.id}" aria-label="${cardLabel(c)}"><span class="${c.s}">${c.v}</span><span class="s ${c.s}">${GLYPH[c.s]}</span></button>`).join('') + '</div>';
@@ -278,23 +310,31 @@ function renderDeck() { put('deck', deckHtml()); }
 // ---------- stage ----------
 const who = id => { const p = st.players.find(p => p.id === id); return p ? (p.id === st.you ? 'You' : esc(p.name)) : '?'; };
 const mini = c => `<span class="mini-card ${c.s}" role="img" aria-label="${cardLabel(c)}">${c.v}${GLYPH[c.s]}</span>`;
-const STAGE = { intro: 'Ready', bet: 'Bet', auction: 'Auction', callit: 'Back', pass: 'Pass', market: 'Trade', solve: 'Solve', bet2: 'Bet again', reveal: 'Results' };
-function stages() { const m = st.mystery.mods; return ['intro', m.auction ? 'auction' : 'bet', m.callIt && 'callit', m.step, 'solve', m.secondBet && 'bet2', 'reveal'].filter(Boolean); }
+const STAGE = { intro: 'Ready', bet: 'Bet', auction: 'Auction', callit: 'Back', pass: 'Pass', market: 'Trade', solve: 'Solve', claim: 'Call it', bet2: 'Bet again', reveal: 'Results' };
+function stages() { const m = st.mystery.mods; return (st.mode === 'points' ? ['intro', m.step, 'solve', m.claim && 'claim', 'reveal'] : ['intro', m.auction ? 'auction' : 'bet', m.callIt && 'callit', m.step, 'solve', m.secondBet && 'bet2', 'reveal']).filter(Boolean); }
 const limit = () => st.maxBet ? 'The most anyone can bet is ' + st.maxBet + '.' : 'Bet as much as you like.';
 function bannerHtml() {
   const s = st, name = id => { const p = s.players.find(p => p.id === id); return p && (p.id === s.you ? 'you' : esc(p.name)); };
   const T = {
-    intro: [s.big ? 'Big blind round' : 'Get ready', s.big ? `Pay ${s.mystery.blind} chips to play, or sit out for free.` : `Small blind: everyone has paid ${plural(s.mystery.blind, 'chip')}.`],
+    intro: s.mode === 'points' ? ['Get ready'] : [s.big ? 'Big blind round' : 'Get ready', s.big ? `Pay ${s.mystery.blind} chips to play, or sit out for free.` : `Small blind: everyone has paid ${plural(s.mystery.blind, 'chip')}.`],
     bet: [s.turn === s.you ? 'Betting round: your turn' : 'Betting round', (s.first ? `${s.first === s.you ? 'You start' : name(s.first) + ' starts'}. ` : '') + limit()],
     bet2: [s.turn === s.you ? 'Second bet: your turn' : 'Second betting round', `Answers are locked. ${s.first ? (s.first === s.you ? 'You start.' : name(s.first) + ' starts.') : ''}`],
-    auction: ['Auction round', 'Closest bid wins the chance to go for the pot.'],
-    callit: ['Backing round', 'Put 1 chip on someone else to win, if you like.'],
-    pass: ['Passing round', 'Everyone passes 1 card to the right.'], market: ['Trading round', 'Swap cards one for one.'],
-    solve: ['Solving round', 'Get as close to the target as you can.'], reveal: ['Results', 'Here’s what everyone had.'], over: ['Final scores', `After ${s.rounds} rounds.`],
+    auction: ['Auction round'],
+    callit: ['Backing round'],
+    pass: ['Passing round'], market: ['Trading round'],
+    solve: ['Solving round'], claim: ['Are you closest?'], reveal: ['Results'], over: ['Final scores'],
   }[s.phase], all = stages(), at = all.indexOf(s.phase);
-  return (s.phase === 'over' ? '' : `<ol class="steps">${all.map((x, i) => `<li class="${i < at ? 'was' : i === at ? 'now' : ''}" ${i === at ? 'aria-current="step"' : ''}>${STAGE[x]}</li>`).join('')}</ol>`) + `<h2>${T[0]}</h2><p>${T[1]}</p>`;
+  return (s.phase === 'over' ? '' : `<ol class="steps">${all.map((x, i) => `<li class="${i < at ? 'was' : i === at ? 'now' : ''}" ${i === at ? 'aria-current="step"' : ''}>${STAGE[x]}</li>`).join('')}</ol>`) + `<h2>${T[0]}</h2>${T[1] ? `<p>${T[1]}</p>` : ''}`;
 }
 const chipRow = n => n ? `<span class="chips" role="img" aria-label="${plural(n, 'chip')} in">${'<i></i>'.repeat(Math.min(n, 5))}${n}</span>` : '';
+// Who has what, on one line. The full betting table only appears while people are betting.
+function scoreHtml() {
+  const s = st, me = s.players.find(p => p.id === s.you), rest = s.players.filter(p => p !== me);
+  return (s.mode === 'betting' && s.phase !== 'reveal' ? `<div class="potc"><span class="nm">Pot</span><b>${s.pot}</b></div>` : '') + [me, ...rest].map(p => {
+    const off = !p.online, tag = off ? 'button' : 'div';
+    return `<${tag} ${off ? `data-off="${p.id}"` : ''} class="${p.id === s.you ? 'you' : ''} ${p.folded ? 'out' : ''}" aria-label="${p.id === s.you ? 'You' : esc(p.name)}: ${unit(p.chips)}${p.folded ? ', out this round' : ''}${off ? ', offline' : ''}"><span class="nm">${p.id === s.you ? 'You' : esc(p.name)}</span><b>${p.chips}</b>${off ? 'Offline' : p.sat ? 'Sat out' : p.folded ? 'Folded' : ''}</${tag}>`;
+  }).join('');
+}
 function playersHtml() {
   const s = st, betting = ['bet', 'bet2'].includes(s.phase);
   let i0 = s.order.indexOf(s.first); if (i0 < 0) i0 = 0;
@@ -319,7 +359,8 @@ function stageHtml() {
   const mine = st.turn === st.you, me = st.players.find(p => p.id === st.you);
   const waiting = `<h2>${who(st.turn)} to play</h2>`, out = st.sat ? 'You’re sitting out this round.' : 'You’ve folded this round.';
   switch (st.phase) {
-    case 'intro': return `<p class="kicker" style="font-weight:600">This round’s mystery card</p><h2 style="font-size:40px">${esc(st.mystery.name)}</h2><p style="font-size:18px">${esc(st.mystery.rule)}</p>` + (!st.big ? '' : st.ready ? `<p><b>${st.choice ? 'You’re playing.' : 'You’re sitting out.'}</b> Waiting for the others.</p>` : '<p>Look at your cards and the target, then decide.</p>');
+    case 'intro': if (st.mode === 'points') return `<h2>${st.ready ? 'You’re ready' : 'Ready?'}</h2><p style="font-size:18px">Your cards and the target appear when everyone is ready.</p>`;
+      return `<p class="kicker" style="font-weight:600">This round’s mystery card</p><h2 style="font-size:40px">${esc(st.mystery.name)}</h2><p style="font-size:18px">${esc(st.mystery.rule)}</p>` + (!st.big ? '' : st.ready ? `<p><b>${st.choice ? 'You’re playing.' : 'You’re sitting out.'}</b> Waiting for the others.</p>` : '<p>Look at your cards and the target, then decide.</p>');
     case 'bet': case 'bet2': {
       if (!mine) return waiting + (me.folded ? `<p>${out}</p>` : st.phase === 'bet2' && st.sub ? `<p>Your answer is locked: ${esc(st.sub.text)}${st.sub.text === String(st.sub.value) ? '' : ' = ' + st.sub.value}, ${away(st.sub.distance)}</p>` : '');
       const owe = Math.min(me.chips, st.toMatch - me.put);
@@ -333,6 +374,7 @@ function stageHtml() {
     case 'callit':
       if (!mine) return waiting + '<p>Choosing who to back.</p>';
       return `<h2>Who will win?</h2><p>Put 1 chip on another player. If they win you collect ${st.players.filter(p => !p.folded).length}.</p><div class="acts" style="flex-wrap:wrap">${st.players.filter(p => !p.folded && p.id !== st.you).map(p => `<button class="btn tape" data-back="${p.id}">${esc(p.name)}</button>`).join('')}<button class="btn" data-back="">Nobody</button></div>`;
+    case 'claim': return `<p style="font-size:19px;font-weight:600">${st.sub ? `Your answer: ${esc(st.sub.text)}${st.sub.text === String(st.sub.value) ? '' : ' = ' + st.sub.value}, ${away(st.sub.distance)}` : 'You have no answer.'}</p><p>Say yes and you score ${st.mystery.mods.claim[0]} extra if you’re closest, but lose ${st.mystery.mods.claim[1]} if you’re not.</p>`;
     case 'pass':
       if (me.folded) return `<h2>Passing cards</h2><p>${out}</p>`;
       return st.passed ? '<h2>Card chosen</h2><p>Waiting for the others.</p>' : `<h2>Pass a card right</h2><p>Pick one below.</p><button class="btn go" data-do="pass" ${pickId ? '' : 'disabled'}>Pass this card</button>`;
@@ -349,21 +391,28 @@ function stageHtml() {
     case 'reveal': return revealHtml();
     case 'over': {
       const o = st.players.slice().sort((a, b) => b.chips - a.chips), w = st.champions;
-      return `<h2 style="font-size:44px">${w.length > 1 ? 'Shared win: ' + w.map(who).join(' and ') : w[0] === st.you ? 'You win!' : who(w[0]) + ' wins'}</h2><ol class="res">${o.map(p => `<li class="${w.includes(p.id) ? 'win' : ''}"><div class="a"><span>${who(p.id)}</span><span>${plural(p.chips, 'chip')}</span></div></li>`).join('')}</ol><div class="acts"><button class="btn go" data-do="again">Play again</button><button class="btn" data-do="feed">Game feed</button><a class="btn" href="/log/${st.code}" download>Download game log</a></div>`;
+      return `<h2 style="font-size:44px">${w.length > 1 ? 'Shared win: ' + w.map(who).join(' and ') : w[0] === st.you ? 'You win!' : who(w[0]) + ' wins'}</h2><ol class="res">${o.map(p => `<li class="${w.includes(p.id) ? 'win' : ''}"><div class="a"><span>${who(p.id)}</span><span>${unit(p.chips)}</span></div></li>`).join('')}</ol><div class="acts"><button class="btn go" data-do="again">Play again</button><button class="btn" data-do="feed">Game log</button><a class="btn" href="/log/${st.code}" download>Save data</a></div>`;
     }
   }
   return '';
 }
+const signed = n => n < 0 ? '−' + -n : '+' + n;
 function revealHtml() {
   const r = st.result;
   if (r.type === 'none') return `<h2>Everyone sat out</h2>${r.notes.map(n => `<p>${esc(n)}</p>`).join('')}`;
   if (r.type === 'fold') return `<h2>${who(r.winners[0])} ${r.winners[0] === st.you ? 'take' : 'takes'} ${plural(r.pot, 'chip')}</h2><p>${esc(r.decided)}, so nobody shows.</p>`;
-  const rows = r.rows.filter(x => !x.none), near = v => st.targets.reduce((a, b) => Math.abs(v - b) < Math.abs(v - a) ? b : a), max = Math.max(1, ...rows.map(x => x.distance));
-  const level = {}; let h = `<h2>${r.winners.length ? (r.winners.length > 1 && !r.auctionFail ? r.winners.map(who).join(' and ') + ' share' : r.auctionFail ? 'Everyone else shares' : who(r.winners[0]) + (r.winners[0] === st.you ? ' take' : ' takes')) + ' ' + plural(r.auctionFail ? r.pot : r.winners.reduce((n, id) => n + (r.wins[id] || 0), 0), 'chip') : 'No winner this round'}</h2><p><b>${esc(r.decided)}</b></p>`;
-  if (rows.length) h += `<div class="line anim" aria-hidden="true"><div class="mid"></div><div class="ticks"></div>${rows.slice().reverse().map((x, i) => {
-    const side = x.value < near(x.value) ? -1 : 1, pos = 50 + side * Math.sqrt(x.distance / Math.max(max, 12)) * 40, slot = Math.round(pos / 14), up = level[slot] = (level[slot] || 0) + 1;
-    return `<span class="mark" style="left:${pos}%;--from:${side < 0 ? 0 : 100}%;bottom:${22 + (Math.min(up, 3) - 1) * 21}px;z-index:${9 - up};animation-delay:${i * .25}s">${who(x.id)}</span>`; }).join('')}</div>`;
-  h += '<ol class="res">' + r.rows.map(x => `<li class="${r.winners.includes(x.id) && !r.auctionFail ? 'win' : ''}">` + (x.none ? `<div class="a"><span>${who(x.id)}</span><span>No answer</span></div><div class="b">${handHtml(x.hand, [])}</div>` : `<div class="a"><span>${who(x.id)}</span><span>${away(x.distance)}</span></div><div class="b"><b>${esc(x.text)}${x.text === String(x.value) ? '' : ' = ' + x.value}</b><span>${handHtml(x.hand, x.used.map(c => c.id))}</span><span>${[plural(x.cards, 'card'), Core.COMBO[x.combo], x.suited ? x.suited + ' in ' + SUIT[st.suit] : ''].filter(Boolean).join(' · ')}</span></div>`) + '</li>').join('') + '</ol>';
+  const points = r.type === 'points', rows = r.rows.filter(x => !x.none), near = v => st.targets.reduce((a, b) => Math.abs(v - b) < Math.abs(v - a) ? b : a), max = Math.max(1, ...rows.map(x => x.distance));
+  const win = r.winners, names = win.map(who).join(' and '); let h = points
+    ? `<h2>${!win.length ? 'Nobody scores' : win.length > 1 ? names + ' tie for closest' : win[0] === st.you ? 'You’re closest!' : names + ' is closest'}</h2>`
+    : `<h2>${win.length ? (win.length > 1 && !r.auctionFail ? names + ' share' : r.auctionFail ? 'Everyone else shares' : names + (win[0] === st.you ? ' take' : ' takes')) + ' ' + plural(r.auctionFail ? r.pot : win.reduce((n, id) => n + (r.wins[id] || 0), 0), 'chip') : 'No winner this round'}</h2>`;
+  h += `<p><b>${esc(r.decided)}</b></p>`;
+  if (rows.length) {
+    // name tags stack when they would touch
+    const tags = rows.map(x => ({ x, side: x.value < near(x.value) ? -1 : 1 })), placed = []; let top = 0;
+    for (const t of tags) { t.pos = 50 + t.side * Math.sqrt(t.x.distance / Math.max(max, 12)) * 38; t.up = 0; while (placed.some(q => q.up === t.up && Math.abs(q.pos - t.pos) < 24)) t.up++; placed.push(t); top = Math.max(top, t.up); }
+    h += `<div class="line anim" style="height:${56 + top * 22}px" aria-hidden="true"><div class="mid"></div><div class="ticks"></div>${tags.map((t, i) => `<span class="mark" style="left:${t.pos}%;--from:${t.side < 0 ? 0 : 100}%;bottom:${22 + t.up * 22}px;z-index:${9 - t.up};animation-delay:${(tags.length - 1 - i) * .25}s">${who(t.x.id)}</span>`).join('')}</div>`;
+  }
+  h += '<ol class="res">' + r.rows.map(x => `<li class="${r.winners.includes(x.id) && !r.auctionFail ? 'win' : ''}">` + (x.none ? `<div class="a"><span>${who(x.id)}</span><span>${points && x.points ? signed(x.points) : 'No answer'}</span></div><div class="b">${handHtml(x.hand, [])}</div>` : `<div class="a"><span>${points ? `<span class="place">${x.place}</span>` : ''}${who(x.id)}</span>${points ? `<span class="gain">${signed(x.points)}</span>` : `<span>${r.wins[x.id] ? 'Wins ' + r.wins[x.id] : away(x.distance)}</span>`}</div><div class="b">${points || r.wins[x.id] ? `<b>${away(x.distance)}</b>` : ''}<b>${esc(x.text)}${x.text === String(x.value) ? '' : ' = ' + x.value}</b><span>${handHtml(x.hand, x.used.map(c => c.id))}</span><span>${[plural(x.cards, 'card'), Core.COMBO[x.combo], x.suited ? x.suited + ' in ' + SUIT[st.suit] : ''].filter(Boolean).join(' · ')}</span></div>`) + (points && x.parts.length && (x.parts.length > 1 || x.parts[0][0] !== 'Place') ? `<div class="b"><span>${x.parts.map(p => p[0] + ' ' + signed(p[1])).join(', ')}</span></div>` : '') + '</li>').join('') + '</ol>';
   if (r.notes.length) h += '<ul class="notes">' + r.notes.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>';
   if (st.hand.length + (st.shared ? 1 : 0) === st.handSize) { if (!best) askBest(); h += `<p id="best" class="small">${bestText()}</p>`; }
   return h;
@@ -390,26 +439,33 @@ function render() {
     <main class="sheet"><button class="btn tape" data-do="share" data-link="${esc(link)}">Share the link</button>
     <ul class="seats">${room.players.map(p => `<li><span>${esc(p.name)}${p.id === room.you ? ' (you)' : p.bot ? ' (computer)' : p.online ? '' : ' (offline)'}</span>${p.bot ? `<button class="link" data-unbot="${p.id}">Remove</button>` : ''}</li>`).join('')}</ul>
     <button class="btn" data-do="bot" ${n >= room.max ? 'disabled' : ''}>Add a computer player</button>
-    <div class="field" role="group" aria-label="Most a player can bet each round"><span>Most a player can bet each round</span><div class="row">${room.maxBets.map(n => `<button class="btn ${room.maxBet === n ? 'tape' : ''}" style="padding:8px 6px" data-max="${n}" aria-pressed="${room.maxBet === n}">${n || 'No limit'}</button>`).join('')}</div></div>
+    <div class="field" role="group" aria-label="Game mode"><span>Game mode</span><div class="seg">${[['points', 'Points'], ['betting', 'Betting']].map(([m, t]) => `<button class="btn ${room.mode === m ? 'on' : ''}" data-mode="${m}" aria-pressed="${room.mode === m}">${t}</button>`).join('')}</div><span class="small">${room.mode === 'points' ? `Closest scores ${room.points[0]}, then ${room.points.slice(1).join(', ')}. The last round counts double.` : 'Bet chips on your cards before you solve, like poker.'}</span></div>
+    ${room.mode === 'betting' ? `<div class="field" role="group" aria-label="Most a player can bet each round"><span>Most a player can bet each round</span><div class="row">${room.maxBets.map(n => `<button class="btn ${room.maxBet === n ? 'tape' : ''}" style="padding:8px 6px" data-max="${n}" aria-pressed="${room.maxBet === n}">${n || 'No limit'}</button>`).join('')}</div></div>` : ''}
     <button class="btn go" data-do="start" ${n < room.min ? 'disabled' : ''}>${n < room.min ? 'Need ' + (room.min - n) + ' more to start' : 'Start the game'}</button>
     <div class="row"><button class="link" data-do="help">How to play</button><button class="link" data-do="leave">Leave table</button></div></main>`;
   } else renderGame();
 }
 function renderGame() {
   const s = st, end = s.phase === 'over', k = s.round + s.phase;
-  if (!$('g-top')) app.innerHTML = '<div id="frame"></div><header class="tapebar"><div id="g-top"></div><div class="ruler"><div class="ticks"></div><i id="needle"></i></div></header><section class="banner" id="g-banner" aria-live="polite"></section><section class="players" id="g-players" aria-label="Players, in playing order"></section><div class="potrow" id="g-mid"><div class="pot" id="g-pot"></div><section class="feed" id="g-feed" aria-label="Game feed" tabindex="0"></section></div><main class="stage" id="stage"></main><section class="deck" id="deck" aria-label="Your cards"></section>';
+  if (!$('g-top')) app.innerHTML = '<div id="frame"></div><header class="tapebar"><div id="g-top"></div><div class="ruler"><div class="ticks"></div><i id="needle"></i></div></header><section class="banner" id="g-banner" aria-live="polite"></section><section class="players" id="g-players" aria-label="Players"></section><button class="bar" id="g-bar" data-do="feed"></button><main class="stage" id="stage"></main><section class="deck" id="deck" aria-label="Your cards"></section>';
   app.className = 'wrap st-' + s.phase;
-  put('g-top', `<div class="topline"><span>Round ${s.round} of ${s.rounds}</span><button class="menu word" data-do="ranks">What wins?</button><button class="menu" data-do="menu" aria-label="Menu">☰</button></div>` +
-    (end ? '' : `<div class="target"><span>${s.targets.join(' <span class="or">or</span> ')}</span><span class="suit ${s.suit}" role="img" aria-label="${SUIT[s.suit]}">${GLYPH[s.suit]}</span><span class="clock" id="clock"></span></div>${s.phase === 'intro' || s.phase === 'reveal' ? '' : `<div class="rule"><b>${esc(s.mystery.name)}:</b> ${esc(s.mystery.rule)}</div>`}`));
+  const table = ['bet', 'bet2', 'auction', 'callit'].includes(s.phase), last = feed.filter(f => f.k !== 'round').slice(-1)[0];
+  put('g-top', `<div class="topline"><span>Round ${s.round} of ${s.rounds}</span><button class="menu word" data-do="ranks">What wins?</button><button class="menu word" data-do="feed">Log</button><button class="menu" data-do="menu" aria-label="Menu">☰</button></div>` +
+    (end ? '' : `<div class="target">${s.targets ? `<span>${s.targets.join(' <span class="or">or</span> ')}</span><span class="suit ${s.suit}" role="img" aria-label="${SUIT[s.suit]}">${GLYPH[s.suit]}</span>` : '<span>?</span>'}<span class="clock" id="clock"></span></div>
+      <button class="myst" data-do="myst" aria-label="Mystery card: ${esc(s.mystery.name)}. ${esc(s.mystery.rule)}"><span class="em">${EMBLEM[s.mystery.id] || '?'}</span><span><b>${esc(s.mystery.name)}.</b> ${esc(s.mystery.rule)}</span></button>`));
   put('g-banner', bannerHtml());
-  $('g-mid').hidden = end || s.phase === 'intro' && !s.pot;
-  $('g-players').className = 'players n' + s.players.length;
-  put('g-players', end ? '' : playersHtml());
-  put('g-pot', end ? '' : `Pot<b>${s.phase === 'reveal' ? s.result.pot : s.pot}</b>`);
+  $('g-players').className = table ? 'players n' + s.players.length : 'score';
+  put('g-players', end ? '' : table ? playersHtml() : scoreHtml());
+  put('g-bar', table ? `<span class="p">Pot ${s.pot}</span><span class="t">${last && feed.indexOf(last) > feed.map(f => f.k).lastIndexOf('round') ? esc(last.t) : 'No moves yet.'}</span><span class="l">Log</span>` : '');
   put('stage', stageHtml()); renderDeck(); drawClock();
-  const f = $('g-feed'), low = f.scrollHeight - f.scrollTop - f.clientHeight < 30 || !f._html;
-  put('g-feed', feed.map(feedLine).join('')); if (low) f.scrollTop = f.scrollHeight;
   if ($('stage').dataset.k !== k) { $('stage').dataset.k = k; const n = $('g-banner'); n.classList.remove('in'); void n.offsetWidth; n.classList.add('in'); window.scrollTo(0, 0); }
+}
+// The mystery card fills the screen at the start of each round. Tap it in the header to see it again.
+function popCard(live) {
+  const s = st, d = $('pop'), more = s.mode === 'points' ? (s.lastTimes > 1 ? 'Last round: everything counts double.' : '') : s.big ? `Big blind: pay ${s.mystery.blind} chips to play, or sit out for free.` : `Small blind: everyone pays ${plural(s.mystery.blind, 'chip')}.`;
+  if (live) d.dataset.live = 1; else delete d.dataset.live;
+  d.innerHTML = `<div class="mc"><div class="top">Round ${s.round} of ${s.rounds}: mystery card</div><div class="em" aria-hidden="true">${EMBLEM[s.mystery.id] || '?'}</div><h2>${esc(s.mystery.name)}</h2><p>${esc(s.mystery.rule)}</p>${more ? `<p class="more">${more}</p>` : ''}</div><button class="btn go" data-do="${live && s.mode === 'points' ? 'popready' : 'popclose'}">${!live ? 'Close' : s.mode === 'points' ? 'I’m ready' : 'See my cards'}</button>`;
+  if ($('dlg').open) $('dlg').close(); if (!d.open) d.showModal();
 }
 function drawClock() {
   if (screen !== 'game' || !st) return; const n = $('needle'), c = $('clock'); if (!n) return;
@@ -425,13 +481,15 @@ const RANKS = () => `<ol class="rank">
 <li><span class="k">2</span><div><b>Fewest cards</b><div class="ex"><span>${cs('5C 3D 5H')} 53 × 5</span><span><span class="beats">beats</span> ${cs('2C 5D 5H 10C')} 255 + 10</span></div></div></li>
 <li><span class="k">3</span><div><b>Best combo in the cards you used</b><div class="ex"><span>${cs('1H 2H 3H')} suited run</span><span><span class="beats">beats</span> ${cs('2S 5S 10S')} flush, 3 of a suit</span><span><span class="beats">beats</span> ${cs('1C 2D 3S')} run, 3 in a row</span><span><span class="beats">beats</span> no combo</span></div></div></li>
 <li><span class="k">4</span><div><b>Most cards in the target’s suit</b><div class="ex"><span>Target suit <b class="S" style="display:inline">${GLYPH.S}</b></span><span>${cs('4S 1S 2D')} 2 spades</span><span><span class="beats">beats</span> ${cs('4H 1S 2D')} 1 spade</span></div></div></li>
-<li><span class="k">5</span><div><b>Still level? Split the pot</b></div></li></ol>`;
-const HELP = () => `<h2>How to play</h2>
-<p>Use your cards to land as close to the target as you can. The best answer takes the pot. Most chips after 6 rounds wins.</p>
-<h3>What wins</h3><p>Go down the list only if players are level.</p>${RANKS()}
-<h3>Each round</h3><ol><li><b>Ready.</b> A mystery card changes one rule. You get 3 cards and see the target. In a small blind round everyone pays 1 chip. In a big blind round you pay 2 to play, or sit out for free.</li><li><b>Bet.</b> Check, bet, call, raise or fold.</li><li><b>Solve.</b> You get 2 more cards and 90 seconds.</li><li><b>Results.</b> Everyone still in shows.</li></ol>
+<li><span class="k">5</span><div><b>Still level? Both win</b></div></li></ol>`;
+const HELP = () => { const mode = st ? st.mode : room ? room.mode : 'points', P = `<h3>Points mode</h3><div class="pts">${[['1st', 5], ['2nd', 3], ['3rd', 2], ['4th', 1], ['Rest', 0]].map(x => `<span><b>${x[1]}</b>${x[0]}</span>`).join('')}</div><p style="margin-top:8px">Most points after 6 rounds wins. The last round counts double.</p>`,
+  B = `<h3>Betting mode</h3><p>You start with 10 chips. The best answer takes the pot, and most chips after 6 rounds wins.</p><ul><li><b>Blinds.</b> In a small blind round everyone pays 1 chip. In a big blind round you pay 2 to play, or sit out for free.</li><li><b>Bet.</b> You see 3 cards and the target, then check, bet, call, raise or fold. Your last 2 cards come after.</li><li><b>All in.</b> You win from each player only as much as you put in. The rest is a side pot.</li><li><b>No chips?</b> The bank pays your blind, so nobody is knocked out.</li></ul>`;
+  return `<h2>How to play</h2>
+<p>Everyone gets 5 cards and the same target. Get as close as you can in 90 seconds.</p>
 <h3>Making an answer</h3><ul><li>Use as many of your 5 cards as you like, each once.</li><li>Put cards in a row to make a bigger number: 4, 1 and 1 make 411. Tap one, then the next.</li><li>Tap a sign in between to use + − × ÷. Every step must be a whole number, 1 or more.</li><li>Only cards can go in a row, not results. Make the row first, then do the maths.</li></ul>
-<h3>Running low on chips</h3><p>You can always go all in. You then win from each player only as much as you put in, and the rest is a side pot. With no chips left, the bank pays your blind, so nobody is knocked out.</p>`;
+<h3>What wins</h3><p>Go down the list only if players are level.</p>${RANKS()}
+<h3>Mystery cards</h3><p>Each round opens with a card that changes one rule. Tap it at the top of the screen to read it again.</p>
+${mode === 'points' ? P + B : B + P}`; };
 function openDialog(html) { const d = $('dlg'); d.innerHTML = html + '<div class="acts" style="margin-top:14px"><button class="btn go" data-do="close">Close</button></div>'; if (!d.open) d.showModal(); d.scrollTop = 0; }
 
 const nameNow = () => { const n = $('name').value.trim(); if (!n) { toast('Type your name first.'); $('name').focus(); return null; } store.set('ne_name', n); return n; };
@@ -441,13 +499,13 @@ const DO = {
   join() { const name = nameNow(); if (!name) return; const code = $('code').value.trim(); if (code.length !== 4) { $('code').focus(); return toast('Table codes have 4 letters.'); } socket.emit('join', { name, code, token }); },
   help() { openDialog(HELP()); },
   ranks() { openDialog('<h2>What wins?</h2><p>Go down the list only if players are level.</p>' + RANKS()); },
-  feed() { openDialog('<h2>Game feed</h2><div class="feed">' + feed.slice().reverse().map(feedLine).join('') + '</div>'); },
-  menu() { openDialog(`<h2>Table ${st.code}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="feed">Full game feed</button><button class="btn" data-do="help">How to play</button><a class="btn" href="/log/${st.code}" download>Download log so far</a><button class="btn" data-do="leave">Leave table</button></div><p class="small">Version ${st.version}</p>`); },
+  feed() { openDialog('<h2>Game log</h2><div class="feed">' + feed.slice().reverse().map(feedLine).join('') + '</div>'); },
+  menu() { openDialog(`<h2>Table ${st.code}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="help">How to play</button><a class="btn" href="/log/${st.code}" download>Save game data</a><button class="btn" data-do="leave">Leave table</button></div><p class="small">Version ${st.version}</p>`); },
   close() { $('dlg').close(); },
   leave() { if ($('dlg').open) $('dlg').close(); socket.emit('leave'); },
   async share(b) { const url = b.dataset.link; try { if (navigator.share) await navigator.share({ title: 'Near Enough', text: 'Join my table', url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } } catch (e) { if (e.name !== 'AbortError') toast(url); } },
   bot() { socket.emit('addBot'); }, start() { socket.emit('start'); }, again() { socket.emit('again'); },
-  ready() { act('ready'); }, undo, clear: clearAll,
+  ready() { act('ready'); }, myst() { popCard(false); }, popclose() { $('pop').close(); }, popready() { $('pop').close(); act('ready'); }, undo, clear: clearAll,
   submit() { const t = ws.tiles[ws.sel]; if (t) act('submit', { tree: t.tree }); },
   done() { act('done', { on: !st.done }); },
   bid() { act('bid', { value: bidVal }); }, nobid() { act('bid', { value: null }); },
@@ -460,6 +518,8 @@ document.addEventListener('click', e => {
   else if (d.bet) act('bet', { what: d.bet, to: raiseTo });
   else if (d.raise) { raiseTo = d.raise === 'max' ? st.raiseMax : raiseTo + +d.raise; render(); }
   else if (d.play !== undefined) act('choose', { play: !!d.play });
+  else if (d.claim !== undefined) act('claim', { yes: !!d.claim });
+  else if (d.mode) socket.emit('mode', { mode: d.mode });
   else if (d.max) socket.emit('maxBet', { n: +d.max });
   else if (d.back !== undefined) act('back', { id: d.back || null });
   else if (d.pick) { pickId = pickId === d.pick ? null : d.pick; render(); }

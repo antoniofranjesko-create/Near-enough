@@ -14,7 +14,7 @@ app.get('/log/:code', (q, r) => {
   const room = rooms[String(q.params.code).toUpperCase()];
   if (!room || !room.game) return r.status(404).json({ error: 'No game at that table' });
   r.setHeader('Content-Disposition', 'attachment; filename="near-enough-' + room.code + '.json"');
-  r.json({ game: 'Near Enough', version: VERSION, table: room.code, players: room.game.players.map(p => ({ name: p.name, bot: p.bot, chips: p.chips })), rounds: room.game.records });
+  r.json({ game: 'Near Enough', version: VERSION, mode: room.game.mode, table: room.code, players: room.game.players.map(p => ({ name: p.name, bot: p.bot, [room.game.mode === 'points' ? 'points' : 'chips']: G.score(room.game, p) })), rounds: room.game.records });
 });
 
 const SPEED = +process.env.SPEED || 1;                 // tests run faster than people
@@ -33,15 +33,16 @@ const humans = room => room.seats.filter(s => !s.bot && s.socket);
 // ---------- what one player is allowed to see ----------
 function view(room, seat) {
   const g = room.game, me = G.byId(g, seat.id), m = G.mods(g), showing = g.phase === 'reveal' || g.phase === 'over';
-  const mine = c => ({ id: c.id, v: c.v, s: c.s });
+  const mine = c => ({ id: c.id, v: c.v, s: c.s }), hidden = g.mode === 'points' && g.phase === 'intro';   // nobody gets a head start
   const v = {
     version: VERSION, code: room.code, you: seat.id, round: g.round, rounds: g.rounds, phase: g.phase, turn: g.turn, pot: g.pot, toMatch: g.toMatch || 0,
     big: g.big, choice: me.choice, sat: me.sat, maxBet: g.maxBet, first: g.first, order: G.order(g).map(p => p.id),
-    mystery: { id: g.mystery.id, name: g.mystery.name, blind: g.mystery.blind, rule: g.mystery.rule, mods: g.mystery.mods },
-    targets: g.targets, suit: g.suit, shared: g.shared && mine(g.shared), feedAt: seat.fed || 0, feed: g.feed.slice(seat.fed || 0),
+    mode: g.mode, points: cfg.points, lastTimes: g.mode === 'points' && g.round === g.rounds ? cfg.lastRoundTimes : 1, claim: me.claim,
+    mystery: { id: g.mystery.id, name: g.mystery.name, blind: g.blind, rule: g.rule, mods: g.mystery.mods },
+    targets: hidden ? null : g.targets, suit: hidden ? null : g.suit, shared: g.shared && mine(g.shared), feedAt: seat.fed || 0, feed: g.feed.slice(seat.fed || 0),
     left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null, total: room.total || null,
     dealer: g.players[g.dealer].id, bid: g.bid, lateDue: !!g.lateDue, ready: room.ready.has(seat.id),
-    players: g.players.map(p => { const s = room.seats.find(x => x.id === p.id); return { id: p.id, name: p.name, bot: p.bot, chips: p.chips, folded: p.folded, put: p.put, paid: p.paid, sat: p.sat, last: p.last, backed: p.backed || null, passedBid: !!p.passedBid, online: p.bot || !!(s && s.socket) }; }),
+    players: g.players.map(p => { const s = room.seats.find(x => x.id === p.id); return { id: p.id, name: p.name, bot: p.bot, chips: G.score(g, p), folded: p.folded, put: p.put, paid: p.paid, sat: p.sat, last: p.last, backed: p.backed || null, passedBid: !!p.passedBid, online: p.bot || !!(s && s.socket) }; }),
     hand: me.hand.map(mine), handSize: cfg.firstDeal + cfg.secondDeal, got: me.got || null, folded: me.folded, solver: G.solvers(g).includes(me),
     sub: me.sub && { text: me.sub.text, value: me.sub.value, distance: me.sub.key[0], cards: me.sub.used.length }, done: me.done,
     options: (g.phase === 'bet' || g.phase === 'bet2') && g.turn === me.id ? G.betOptions(g, me) : [], raiseMax: (g.phase === 'bet' || g.phase === 'bet2') && g.turn === me.id ? G.raiseMax(g, me) : 0,
@@ -54,7 +55,7 @@ function view(room, seat) {
   if (g.phase === 'market' && !me.folded) v.offers = g.offers.map(o => ({ from: o.from, card: mine(o.card), mine: o.from === me.id, replies: o.from === me.id ? o.replies.map(r => ({ from: r.from, card: mine(r.card) })) : [], myReply: (o.replies.find(r => r.from === me.id) || { card: {} }).card.id || null }));
   return v;
 }
-function sendRoom(room) { for (const s of humans(room)) s.socket.emit('room', { code: room.code, you: s.id, started: !!room.game, version: VERSION, players: room.seats.map(x => ({ id: x.id, name: x.name, bot: x.bot, online: x.bot || !!x.socket })), min: cfg.minPlayers, max: cfg.maxPlayers, maxBet: room.maxBet, maxBets: cfg.maxBets }); }
+function sendRoom(room) { for (const s of humans(room)) s.socket.emit('room', { code: room.code, you: s.id, started: !!room.game, version: VERSION, players: room.seats.map(x => ({ id: x.id, name: x.name, bot: x.bot, online: x.bot || !!x.socket })), min: cfg.minPlayers, max: cfg.maxPlayers, maxBet: room.maxBet, maxBets: cfg.maxBets, mode: room.mode, points: cfg.points, lastTimes: cfg.lastRoundTimes, rounds: cfg.rounds }); }
 function sendState(room) { for (const s of humans(room)) s.socket.emit('state', view(room, s)); }
 
 // ---------- time ----------
@@ -63,7 +64,7 @@ function later(room, ms, fn) {
   const stamp = room.stamp;
   room.timers.push(setTimeout(() => { if (room.stamp !== stamp || !rooms[room.code]) return; try { fn(); } catch (e) { console.error(e); } }, Math.max(0, ms)));
 }
-const secondsFor = g => ({ intro: cfg.introSeconds, bet: cfg.turnSeconds, bet2: cfg.turnSeconds, auction: cfg.turnSeconds, callit: cfg.turnSeconds, pass: cfg.passSeconds, market: cfg.marketSeconds, solve: G.solveSeconds(g), reveal: REVEAL_SECONDS })[g.phase];
+const secondsFor = g => ({ intro: cfg.introSeconds, bet: cfg.turnSeconds, bet2: cfg.turnSeconds, auction: cfg.turnSeconds, callit: cfg.turnSeconds, pass: cfg.passSeconds, market: cfg.marketSeconds, claim: cfg.claimSeconds, solve: G.solveSeconds(g), reveal: REVEAL_SECONDS })[g.phase];
 
 // Call after every change. Starts a new clock only when the game is waiting for something new.
 function tick(room, force) {
@@ -78,6 +79,7 @@ function tick(room, force) {
     const turn = g.turn && G.byId(g, g.turn);
     if (turn && turn.bot) later(room, wait(1100 + Math.random() * 1300), () => { botTurn(g, turn); tick(room); });
     if (g.phase === 'pass') for (const p of G.live(g)) if (p.bot) later(room, wait(1500 + Math.random() * 4000), () => { G.choosePass(g, p, B.spare(g, p).id); tick(room); });
+    if (g.phase === 'claim') for (const p of g.players) if (p.bot) later(room, wait(1200 + Math.random() * 3000), () => { G.claim(g, p, B.claim(g, p)); tick(room); });
     if (g.phase === 'market') for (const p of G.live(g)) if (p.bot) for (let s = 2; s < cfg.marketSeconds - 2; s += 5) later(room, wait(s * 1000 + Math.random() * 3000), () => { if (!p.bot) return; if (B.market(g, p)) sendState(room); });
     if (g.phase === 'solve') {
       if (g.lateDue) later(room, wait((secs - cfg.lateSecondsLeft) * 1000), () => { lateCard(room); });
@@ -115,7 +117,7 @@ function addSeat(room, data, socket, bot) {
 function addBot(room) { const free = BOT_NAMES.filter(n => !room.seats.some(s => s.name === n)); addSeat(room, { name: free[crypto.randomInt(free.length)] }, null, true); }
 function start(room) {
   const forced = process.env.MYSTERY && process.env.MYSTERY.split(',');
-  room.game = G.newGame(room.seats, { mystery: forced, maxBet: room.maxBet });
+  room.game = G.newGame(room.seats, { mystery: forced, maxBet: room.maxBet, mode: room.mode });
   for (const s of room.seats) s.fed = 0;
   room.game.players.forEach(p => { p.sharp = Math.random() < 0.5; });
   room.stamp = null; sendRoom(room); tick(room);
@@ -128,9 +130,9 @@ io.on('connection', socket => {
   const attach = (r, s) => { if (s.socket && s.socket !== socket) { s.socket.emit('replaced'); s.socket.disconnect(true); } room = r; seat = s; s.socket = socket; s.fed = 0; clearTimeout(r.emptyTimer); clearTimeout(s.dropTimer); };
   const on = (name, fn) => socket.on(name, d => { try { fn(d && typeof d === 'object' ? d : {}); } catch (e) { console.error(name, e); fail('Something went wrong. Try that again.'); } });
 
-  const create = d => { const r = { code: newCode(), seats: [], game: null, timers: [], ready: new Set(), maxBet: cfg.maxBet }; rooms[r.code] = r; attach(r, addSeat(r, d, socket)); };
+  const create = d => { const r = { code: newCode(), seats: [], game: null, timers: [], ready: new Set(), maxBet: cfg.maxBet, mode: cfg.mode }; rooms[r.code] = r; attach(r, addSeat(r, d, socket)); };
   on('create', d => { if (room) return; create(d); sendRoom(room); });
-  on('solo', d => { if (room) return; create(d); for (let i = 0; i < 3; i++) addBot(room); start(room); });
+  on('solo', d => { if (room) return; create(d); for (let i = 0; i < 3; i++) addBot(room); sendRoom(room); });
   on('join', d => {
     if (room) return;
     const r = rooms[String(d.code || '').toUpperCase().trim()]; if (!r) return fail('No table with that code. Check it and try again.');
@@ -148,6 +150,7 @@ io.on('connection', socket => {
   });
   on('addBot', () => { if (room && !room.game && room.seats.length < cfg.maxPlayers) { addBot(room); sendRoom(room); } });
   on('maxBet', d => { if (room && !room.game && cfg.maxBets.includes(d.n)) { room.maxBet = d.n; sendRoom(room); } });
+  on('mode', d => { if (room && !room.game && ['points', 'betting'].includes(d.mode)) { room.mode = d.mode; sendRoom(room); } });
   on('removeBot', d => { if (room && !room.game) { room.seats = room.seats.filter(s => !(s.bot && s.id === d.id)); sendRoom(room); } });
   on('start', () => { if (!room || room.game) return; if (room.seats.length < cfg.minPlayers) return fail('You need at least ' + cfg.minPlayers + ' players. Add a computer player.'); start(room); });
   on('again', () => { if (room && room.game && room.game.phase === 'over') backToLobby(room); });
@@ -157,6 +160,7 @@ io.on('connection', socket => {
     const g = room.game;
     if (g.turn === p.id) return tick(room, true);            // restart the clock so the bot takes this turn
     if (g.phase === 'pass' && !p.folded && !p.passId) G.choosePass(g, p, B.spare(g, p).id);
+    if (g.phase === 'claim' && p.claim === null) G.claim(g, p, B.claim(g, p));
     if (g.phase === 'solve') { if (!g.lateDue) queueBots(room); maybeAllDone(room); }
     maybeAllReady(room); tick(room);
   });
@@ -168,6 +172,7 @@ io.on('connection', socket => {
       case 'bet': err = G.bet(g, p, d.what, d.to); break;
       case 'choose': G.choose(g, p, d.play); room.ready.add(seat.id); maybeAllReady(room); break;
       case 'bid': err = G.bid(g, p, d.value === null ? null : d.value); break;
+      case 'claim': err = G.claim(g, p, d.yes); break;
       case 'back': err = G.back(g, p, d.id || null); break;
       case 'pass': err = G.choosePass(g, p, d.id); break;
       case 'offer': err = G.offer(g, p, d.id || null); break;

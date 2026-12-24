@@ -2,7 +2,7 @@
 'use strict';
 const assert = require('assert'), G = require('../game/engine');
 function table(paid, dist, o) {            // paid per player, distance per player (null = no answer, 'f' = folded)
-  o = o || {}; const g = G.newGame(paid.map((_, i) => ({ id: 'p' + i, name: 'P' + i })), { mystery: ['quick', 'max3', 'mix', 'slide', 'pass', 'shared'] });
+  o = o || {}; const g = G.newGame(paid.map((_, i) => ({ id: 'p' + i, name: 'P' + i })), { mode: 'betting', mystery: ['quick', 'max3', 'mix', 'slide', 'pass', 'shared'] });
   g.round = o.round || 1; g.phase = 'solve'; g.carry = 0; g.pot = (o.carry || 0) + paid.reduce((a, b) => a + b, 0);
   g.players.forEach((p, i) => { p.chips = 0; p.paid = paid[i]; p.folded = dist[i] === 'f'; p.sub = typeof dist[i] === 'number' ? { tree: { n: [p.hand[0].id] }, value: 1, text: '1', used: [p.hand[0]], last: p.hand[0].id, key: [dist[i], 1, 0, 0] } : null; });
   G.endSolve(g); return { chips: g.players.map(p => p.chips), carry: g.carry, notes: g.result.notes };
