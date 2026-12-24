@@ -28,7 +28,7 @@ module.exports = {
     { id: 'sky', name: 'Sky high', blind: 2, rule: 'The target can be anything up to 2000.', mods: { targetMax: 2000 } },
     { id: 'mix', name: 'Mix it', blind: 1, rule: 'Use at least one join and at least one + − × ÷.', mods: { needJoin: true, needOp: true } },
     { id: 'slide', name: 'Slide and add', blind: 1, rule: 'Join, + and − only. No × or ÷.', mods: { ops: '+-' } },
-    { id: 'maths', name: 'Maths only', blind: 1, rule: 'No joining cards. The target is 300 or less.', mods: { noJoin: true, targetMax: 300 } },
+    { id: 'maths', name: 'Maths only', blind: 1, rule: 'No joining cards. The target is 200 or less.', mods: { noJoin: true, targetMax: 200 } },
     { id: 'under', name: 'Don’t go over', blind: 2, rule: 'Get closest without going over the target.', mods: { under: true } },
     { id: 'two', name: 'Two targets', blind: 1, rule: 'There are two targets. Get close to either.', mods: { targets: 2 } },
     { id: 'pass', name: 'Pass right', blind: 1, rule: 'After the second deal, pass 1 card to the player on your right.', pointsRule: 'Before solving, pass 1 card to the player on your right.', mods: { step: 'pass' } },
