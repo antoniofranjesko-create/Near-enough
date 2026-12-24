@@ -128,8 +128,10 @@ h1,h2,p{margin:0}
 .home h2,.sheet h2{font:700 26px/1 var(--num);margin-top:10px}
 .btn.two{flex-direction:column;gap:3px;min-height:62px;font-size:18px}.btn.two small{font-size:14px;font-weight:600}
 .hero.slim{padding-top:max(26px,env(safe-area-inset-top))}.hero.slim h1{font-size:48px;margin-bottom:14px}
-.score.life{align-items:stretch}.score.life>.meter{flex:2.6;align-self:center;height:20px;padding:0;border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:#fff}
-.meter i{display:block;height:100%;background:var(--C);transition:width .6s ease-out}.meter i.low{background:var(--H)}.score b.low{color:var(--H)}
+.ladder{display:flex;gap:4px;margin-bottom:10px}.ladder span{flex:1;background:var(--paper);border-radius:8px;text-align:center;padding:6px 1px;font-size:12.5px;font-weight:600;white-space:nowrap}.ladder b{display:block;font:700 23px/1.05 var(--num)}.ladder .x{background:var(--tape);flex:1.35}
+.foot{position:sticky;bottom:-18px;background:#fff;margin:14px -4px -18px;padding:10px 4px 18px}
+.steps.many{gap:3px}.seg.four .btn{padding:8px 2px;font-size:14.5px}
+.score.life{align-items:stretch}.score b.low{color:var(--H)}
 .score-list,.sums,.tally,.board{list-style:none;margin:0;padding:0}
 .score-list li{display:flex;gap:12px;align-items:baseline;padding:5px 0}.score-list b{flex:none;width:38px;font:700 26px/1 var(--num);text-align:right}.score-list+p{margin-top:8px}.score-list+p+p{margin-top:8px}
 .sums{background:#fff;border-radius:10px;padding:4px 14px}.sums li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;font-weight:600}.sums b{font:700 24px/1 var(--num)}.sums .sum{border-top:2px solid var(--ink)}
@@ -303,7 +305,7 @@ function introActs() {
 }
 function deckHtml() {
   const solving = st.phase === 'solve' && st.solver, choosing = !st.folded && (st.phase === 'pass' || st.phase === 'market');
-  if (st.phase === 'reveal' && st.solo) return `<button class="btn go" data-do="ready">${st.last ? 'See how you did' : 'Next puzzle'}</button>`;
+  if (st.phase === 'reveal' && st.solo) return st.last ? '<button class="btn go" data-do="ready">See how you did</button>' : (st.mode === 'run' ? `<div class="acts"><button class="btn" data-do="stop">Stop with ${st.life}</button>` : '') + `<button class="btn go" data-do="ready">${st.nextPrice ? `Next puzzle (costs ${st.nextPrice})` : 'Next puzzle'}</button>` + (st.mode === 'run' ? '</div>' : '');
   if (st.phase === 'reveal') return `<button class="btn go" data-do="ready" ${st.ready ? 'disabled' : ''}>${st.ready ? 'Waiting for the others…' : st.round < st.rounds ? 'Next round' : 'See final scores'}</button>`;
   if (st.phase === 'intro' && !st.hand.length) return introActs();
   if (st.phase === 'claim') return st.claim != null ? '<button class="btn go" disabled>Waiting for the others…</button>' : `<div class="acts"><button class="btn" data-claim="">No, play safe</button><button class="btn tape" data-claim="1">Yes, it’s me</button></div>`;
@@ -325,7 +327,7 @@ function deckHtml() {
   if (t) {
     const e = Core.evaluate(t.tree, cards(), m), used = e.used || [];
     left = ws.op ? `${t.value} ${Core.SIGN[ws.op]} …` : esc(Core.text(t.tree, cards())) + (t.tree.n ? '' : ' = ' + t.value);
-    const k = Core.combo(used), d = Core.distance(t.value, st.targets); right = [away(d), plural(used.length, 'card'), st.solo ? signed(Core.soloPoints(st.rules, d, used.length, st.times, st.handSize).total) + ' points' : Core.COMBO[k]].filter(Boolean).join(' · ');
+    const k = Core.combo(used), d = Core.distance(t.value, st.targets); right = [away(d), plural(used.length, 'card'), st.solo ? signed0(Core.soloPoints(st.rules, { distance: d, cards: used.length, joins: e.joins }, st.handSize, 0).worth) + ' points' : Core.COMBO[k]].filter(Boolean).join(' · ');
     err = Core.finalCheck(e, m, st.targets);
   }
   if (t || solving) h += `<div class="live"><span>${left}</span><span>${right}</span></div>`;
@@ -467,7 +469,8 @@ function render() {
   if (screen === 'home') {
     const alone = `<h2>On your own</h2>
     <button class="btn tape two" data-do="daily"><span>Daily puzzles</span><small>${dailyLine()}</small></button>
-    <button class="btn two" data-do="run"><span>Solo run</span><small>Keep going until you run out of points</small></button>
+    <button class="btn two" data-do="run"><span>Solo run</span><small>Keep going, or stop and keep your points</small></button>
+    <button class="btn two" data-do="climb"><span>Climb</span><small>10 levels, harder and harder</small></button>
     <button class="link" data-do="boards">Leaderboards</button>`,
       others = `<h2>With others</h2>
     <div class="row"><label class="field">Table code<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" value="${esc(urlCode)}"></label><button class="btn ${urlCode ? 'tape' : ''}" style="align-self:flex-end;min-height:50px" data-do="join">Join table</button></div>
@@ -556,6 +559,7 @@ function endTut() {
 $('pop').addEventListener('cancel', e => { if (tut) { e.preventDefault(); endTut(); } });
 
 // ---------- playing alone ----------
+const SOLO = { daily: 'Daily puzzles', run: 'Solo run', climb: 'Climb' };
 const puzzleName = s => 'Puzzle ' + s.round + (s.rounds ? ' of ' + s.rounds : '');
 const signed0 = n => n < 0 ? '−' + -n : n ? '+' + n : '0';
 const mmss = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -566,57 +570,66 @@ const knowsHow = () => store.get('ne_tut_make') || tutSeen('points') || tutSeen(
 // The answers so far stay on this device, so a server restart loses nothing.
 function keepRun(s) {
   store.set('ne_alone', s.phase === 'over' ? null : s.mode);
-  if (s.log) { const x = { mode: s.mode, name: s.players[0].name, seed: s.seed, log: s.log, over: s.last, score: s.life }; store.set('ne_run_' + s.mode, JSON.stringify(x)); if (s.mode === 'run' && s.last) { const b = readJson('ne_best_run'); if (!b || s.cleared > b.cleared) store.set('ne_best_run', JSON.stringify({ ...x, cleared: s.cleared })); } }
-  else { const k = readJson('ne_run_' + s.mode); if (!k || k.seed !== s.seed) store.set('ne_run_' + s.mode, JSON.stringify({ mode: s.mode, name: s.players[0].name, seed: s.seed, log: [] })); }
+  if (s.log) {
+    const x = { mode: s.mode, name: s.players[0].name, seed: s.seed, log: s.log, over: s.last, stop: s.stopped, score: s.life, cleared: s.cleared, v: 2 }; store.set('ne_run_' + s.mode, JSON.stringify(x));
+    if (s.mode !== 'daily' && s.last) { const b = readJson('ne_best_' + s.mode), n = y => s.mode === 'run' ? y.score : y.cleared * 1e6 + y.score; if (n(x) > 0 && (!b || b.v !== 2 || n(x) > n(b))) store.set('ne_best_' + s.mode, JSON.stringify(x)); }
+  } else { const k = readJson('ne_run_' + s.mode); if (!k || k.seed !== s.seed) store.set('ne_run_' + s.mode, JSON.stringify({ mode: s.mode, name: s.players[0].name, seed: s.seed, log: [], v: 2 })); }
 }
-const savedRun = mode => { const r = readJson('ne_run_' + mode); return r && (mode === 'run' || r.seed === 'daily:' + utcDay()) ? { seed: r.seed, log: r.log } : undefined; };
-function remember() { const d = readJson('ne_run_daily'), b = readJson('ne_best_run'), runs = [d && d.over && d.seed === 'daily:' + utcDay() && d, b].filter(Boolean); if (runs.length) socket.emit('remember', { token, runs }); }
+const savedRun = mode => { const r = readJson('ne_run_' + mode); return r && r.v === 2 && (mode !== 'daily' || r.seed === 'daily:' + utcDay()) ? { seed: r.seed, log: r.log, stop: r.stop } : undefined; };
+function remember() { const d = readJson('ne_run_daily'), runs = [d && d.over && d.seed === 'daily:' + utcDay() && d, readJson('ne_best_run'), readJson('ne_best_climb')].filter(x => x && (x.v === 2 || x.mode === 'daily')); if (runs.length) socket.emit('remember', { token, runs }); }
 const dailyDone = () => { const r = readJson('ne_run_daily'); return r && r.over && r.seed === 'daily:' + utcDay() ? r : null; };
 const dailyLine = () => { const r = dailyDone(), p = savedRun('daily'); return r ? `Done for today: ${plural(r.score, 'point')}` : p && p.log.length ? 'Carry on with today’s puzzles' : '5 puzzles, the same for everyone today'; };
 function goAlone(mode) { $('toast').hidden = true; store.set('ne_alone', mode); socket.emit('alone', { mode, name: store.get('ne_name') || '', token, saved: savedRun(mode) }); }
 socket.on('played', () => { store.set('ne_alone', null); DO.boards(); toast('You’ve already played today.'); });
-const SCORING = mode => `<ul class="score-list"><li><b>−1</b><span>for each 1 you’re away from the target, up to −15. No answer is −15.</span></li><li><b>+5</b><span>for hitting it exactly.</span></li><li><b>+1</b><span>for each card you leave out, if you’re within 5.</span></li></ul><p>You start with 30 points. Reach 0 and you’re out.</p>${mode === 'daily' ? '' : `<p>${mode ? '' : '<b>Solo run:</b> '}Every 5 puzzles it gets harder: each 1 away costs 1 more, and the clock is 10 seconds shorter. You can’t go above 30.</p>`}`;
+const SCORING = mode => `<div class="ladder"><span class="x"><b>+15</b>Exact</span>${[5, 4, 3, 2, 1].map((n, i) => `<span><b>+${n}</b>${i + 1} away</span>`).join('')}</div>
+<p><b>6 or more away:</b> lose 1 point for each 1 you’re away, up to 20. No answer loses 20.</p>
+<h3>Bonuses</h3><ul class="score-list"><li><b>+3</b><span>for each card left out, on an exact hit. If you’re within 5 it’s +1.</span></li><li><b>+5</b><span>for an exact hit with only + − × ÷, and no cards in a row.</span></li></ul>
+<p>You start with 30 points. Reach 0 and you’re out.</p>${mode === 'daily' ? '' : (mode ? '' : '<h3>Solo run and Climb</h3>') + (mode === 'climb' ? '' : `<p>${mode ? '' : '<b>Solo run:</b> '}Each puzzle costs points to play: 1 at first, and 1 more every 2 puzzles. Stop between puzzles to keep your points. Run out and you score nothing.</p>`) + (mode === 'run' ? '' : `<p>${mode ? '' : '<b>Climb:</b> '}3 puzzles on each of 10 levels. Exact answers get harder to find, the clock gets shorter, and each puzzle costs 2 points for every level you’re on. Level 10 goes on until you’re out.</p>`)}`;
+const SOLOINFO = { daily: '5 puzzles, the same for everyone today. You get one go. Finish with as many points as you can.', run: 'How many points can you get before you stop?', climb: 'How far up can you get before you run out of points?' };
 function soloSheet(mode) {
-  const p = savedRun(mode), on = p && p.log.length && !(readJson('ne_run_' + mode) || {}).over;
-  if (on) return goAlone(mode);
-  openDialog(`<h2>${mode === 'daily' ? 'Daily puzzles' : 'Solo run'}</h2><p style="margin-bottom:10px">${mode === 'daily' ? '5 puzzles, the same for everyone today. You get one go. Finish with as many points as you can.' : 'Clear as many puzzles as you can before you run out of points.'}</p>${SCORING(mode)}<button class="btn tape" style="width:100%;margin-top:14px" data-do="gosolo" data-solo="${mode}">Start</button>`);
+  const p = savedRun(mode), r = readJson('ne_run_' + mode) || {}; if (p && p.log.length && !r.over) return goAlone(mode);
+  openDialog(`<h2>${SOLO[mode]}</h2><p style="margin-bottom:10px">${SOLOINFO[mode]}</p>${SCORING(mode)}`, `<button class="btn tape" data-do="gosolo" data-solo="${mode}">Start</button>`);
 }
 function soloBanner() {
-  const s = st, T = { intro: 'New rule', solve: 'Solving', reveal: 'Result', over: s.mode === 'daily' ? 'Daily puzzles' : 'Solo run' }[s.phase], sub = s.phase === 'solve' && s.times > 1 ? `Each 1 away costs ${s.times} points now.` : '';
-  return (s.rounds && s.phase !== 'over' ? `<ol class="steps">${Array.from({ length: s.rounds }, (_, i) => `<li class="${i + 1 < s.round ? 'was' : i + 1 === s.round ? 'now' : ''}" ${i + 1 === s.round ? 'aria-current="step"' : ''}>${i + 1}</li>`).join('')}</ol>` : '') + `<h2>${T}</h2>${sub ? `<p>${sub}</p>` : ''}`;
+  const s = st, n = s.mode === 'climb' ? s.rules.levels.length : s.rounds, at = s.mode === 'climb' ? s.level : s.round, T = s.phase === 'over' ? SOLO[s.mode] : (s.mode === 'climb' ? `Level ${s.level} of ${n}: ` : '') + { intro: 'new rule', solve: 'solving', reveal: 'result' }[s.phase];
+  return (n && s.phase !== 'over' ? `<ol class="steps ${n > 5 ? 'many' : ''}" aria-label="${s.mode === 'climb' ? 'Levels' : 'Puzzles'}">${Array.from({ length: n }, (_, i) => `<li class="${i + 1 < at ? 'was' : i + 1 === at ? 'now' : ''}" ${i + 1 === at ? 'aria-current="step"' : ''}>${i + 1}</li>`).join('')}</ol>` : '') + `<h2>${T[0].toUpperCase() + T.slice(1)}</h2>`;
 }
 function soloScore() {
-  const s = st, w = Math.min(100, s.life / s.start * 100);
-  return `<div class="you"><span class="nm">Points</span><b class="${s.life <= 10 ? 'low' : ''}">${s.life}</b></div><div class="meter" role="img" aria-label="${s.life} points. You’re out at 0."><i style="width:${w}%" class="${s.life <= 10 ? 'low' : ''}"></i></div>${s.mode === 'run' ? `<div><span class="nm">Cleared</span><b>${s.cleared}</b></div>` : ''}`;
+  const s = st, box = (t, n, c = '') => `<div class="${c}"><span class="nm">${t}</span><b class="${c === 'you' && s.life <= 15 ? 'low' : ''}">${n}</b></div>`;
+  return box('Points', s.life, 'you') + (s.phase !== 'over' && s.price ? box('Costs to play', s.phase === 'reveal' && !s.last ? s.nextPrice : s.price) : '') + (s.mode === 'daily' ? '' : box('Cleared', s.cleared));
 }
-const soloWorth = () => st.sub ? `<p class="small">Worth ${signed0(Core.soloPoints(st.rules, st.sub.distance, st.sub.cards, st.times, st.handSize).total)} points. Lock it in when you’re happy.</p>` : '';
+const soloWorth = () => { const t = ws.tiles[ws.sel]; return st.sub && !(t && Core.text(t.tree, cards()) !== st.sub.text) ? '<p class="small">Lock it in when you’re happy, or keep looking for more points.</p>' : ''; };
 function soloStage() {
   const s = st, r = s.result;
   if (s.phase === 'intro') return '<h2>Ready?</h2><p style="font-size:18px">Your cards, the target and the clock start when you’re ready.</p>';
   if (s.phase === 'over') return soloOver();
-  const u = r.sub, line = (t, n, c = '') => `<li class="${c}"><span>${t}</span><b>${signed0(n)}</b></li>`;
+  const u = r.sub, line = (t, n, c = '') => `<li class="${c}"><span>${t}</span><b>${signed0(n)}</b></li>`, up = s.mode === 'climb' && !s.last && s.nextLevel > s.level;
   return `<h2>${!u ? 'No answer' : u.distance ? u.distance + ' away' : 'Exact!'}</h2>
     ${u ? `<p style="font-size:19px"><b>${esc(u.text)}${u.text === String(u.value) ? '' : ' = ' + u.value}</b></p><p>${handHtml(s.hand, u.used)}</p>` : `<p>${handHtml(s.hand, [])}</p>`}
-    <ul class="sums">${r.lose ? line(u ? u.distance + ' away' + (r.times > 1 ? ` × ${r.times}` : '') + (r.lose === s.rules.maxLoss ? ' (the most you can lose)' : '') : 'No answer', -r.lose) : ''}${r.exact ? line('Exact', r.exact) : ''}${r.spare ? line(plural(r.spare, 'card') + ' left out', r.spare) : ''}${line(`Points: ${r.before} → ${r.after}`, r.total, 'sum')}</ul>
-    ${s.mode === 'run' && r.before + r.total > r.after && r.after === s.start ? '<p class="small">30 is the most you can hold in a solo run.</p>' : ''}${s.life <= 0 ? '<p><b>You’re out of points.</b></p>' : ''}
-    <p class="small">${u && r.total >= r.best.points ? 'That was the best possible score.' : `Best possible: <b>${esc(r.best.text)}${r.best.text === String(r.best.value) ? '' : ' = ' + r.best.value}</b>, ${signed0(r.best.points)} points`}</p>`;
+    <ul class="sums">${line(!u ? 'No answer' : u.distance ? u.distance + ' away' : 'Exact', r.hit)}${r.spare ? line(plural(s.handSize - u.cards, 'card') + ' left out', r.spare) : ''}${r.maths ? line('Only + − × ÷', r.maths) : ''}${r.price ? line('Cost to play', -r.price) : ''}${line(`Points: ${r.before} → ${r.after}`, r.total, 'sum')}</ul>
+    ${s.life <= 0 ? '<p><b>You’re out of points.</b></p>' : up ? `<p><b>Level ${s.nextLevel} next.</b> Each puzzle costs ${s.nextPrice} points there.</p>` : ''}
+    <p class="small">${u && r.worth >= r.best.points ? 'Nobody could have scored more with those cards.' : `Most you could get: <b>${esc(r.best.text)}${r.best.text === String(r.best.value) ? '' : ' = ' + r.best.value}</b>, ${signed0(r.best.points)} points`}</p>`;
 }
 function soloOver() {
-  const s = st, daily = s.mode === 'daily', out = s.life <= 0;
-  return `<h2 style="font-size:44px">${daily ? (out ? 'Out on puzzle ' + s.round : plural(s.life, 'point')) : plural(s.cleared, 'puzzle') + ' cleared'}</h2><p>${daily ? (out ? 'You ran out of points. New puzzles in ' : 'You finished all 5. New puzzles in ') + inHours(s.next) + '.' : 'Time spent solving: ' + mmss(s.ms) + '.'}</p>
+  const s = st, m = s.mode, out = s.life <= 0;
+  const head = { daily: out ? 'Out on puzzle ' + s.round : plural(s.life, 'point'), run: out ? 'Out of points' : plural(s.life, 'point'), climb: 'Level ' + s.level }[m];
+  const sub = { daily: (out ? 'You ran out of points.' : 'You finished all 5.') + ' New puzzles in ' + inHours(s.next) + '.', run: out ? `You cleared ${plural(s.cleared, 'puzzle')}, but running out means no score. Next time, stop while you’re ahead.` : `You stopped after ${plural(s.cleared, 'puzzle')}.`, climb: `You cleared ${plural(s.cleared, 'puzzle')}.` }[m];
+  return `<h2 style="font-size:44px">${head}</h2><p>${sub}</p>
     <ol class="tally">${s.rows.slice(-10).map(x => `<li><span>${x.i}</span><span><b>${x.targets.join(' or ')}</b>${x.card ? ' · ' + esc(x.card) : ''}<br>${x.text ? esc(x.text) + ', ' + away(x.distance) : 'No answer'}</span><b>${signed0(x.total)}</b></li>`).join('')}</ol>
-    <div class="acts"><button class="btn go" data-do="boards" data-tab="${daily ? 'daily' : 'run'}">Leaderboard</button>${daily ? '' : '<button class="btn tape" data-do="again1">Play again</button>'}<button class="btn" data-do="home">Home</button></div>`;
+    <div class="acts"><button class="btn go" data-do="boards" data-tab="${m}">Leaderboard</button>${m === 'daily' ? '' : `<button class="btn tape" data-do="again1" data-solo="${m}">Play again</button>`}<button class="btn" data-do="home">Home</button></div>`;
 }
 // ---------- leaderboards ----------
 let board = null, boardTab = 'daily';
 function askBoard() { socket.emit('board', { which: boardTab, token }); }
 socket.on('board', b => { if (b.which === boardTab) { board = b; if (screen === 'board') render(); } });
 function boardScreen() {
-  const b = board, run = boardTab === 'run', none = { daily: 'Nobody has finished today’s puzzles yet.', yesterday: 'Nobody finished yesterday’s puzzles.', run: 'No solo runs yet.' }[boardTab];
-  return `<header class="hero slim"><h1>Leaderboard</h1><div class="ticks"></div></header><main class="sheet"><div class="seg" role="group" aria-label="Which leaderboard">${[['daily', 'Today'], ['yesterday', 'Yesterday'], ['run', 'Solo run']].map(([k, t]) => `<button class="btn ${boardTab === k ? 'on' : ''}" data-tab="${k}" aria-pressed="${boardTab === k}">${t}</button>`).join('')}</div>
-    <p class="small">${run ? 'Everyone’s best run. Level on puzzles? The quicker one is ahead.' : `Points after 5 puzzles. Level on points? The quicker one is ahead.${b && boardTab === 'daily' ? ' New puzzles in ' + inHours(b.next) + '.' : ''}`}</p>
-    ${!b ? '<p>Loading…</p>' : !b.rows.length ? `<p>${none}</p>` : `<ol class="board">${b.rows.map((r, i) => `${i && r.place > b.rows[i - 1].place + 1 && r.you && i === b.rows.length - 1 && b.total > i + 1 ? '<li class="gap" aria-hidden="true">…</li>' : ''}<li class="${r.you ? 'you' : ''}"><span class="place">${r.place}</span><span class="who">${esc(r.name)}${r.you ? ' (you)' : ''}</span><span class="t">${!run && r.score <= 0 ? 'Out on ' + (r.cleared + 1) : mmss(r.ms)}</span><b>${run ? r.cleared : r.score}</b></li>`).join('')}</ol><p class="small">${plural(b.total, 'player')}</p>`}
-    ${boardTab === 'daily' && !dailyDone() ? '<button class="btn tape" data-do="daily2">Play today’s puzzles</button>' : ''}<button class="btn" data-do="home">Home</button></main>`;
+  const b = board, k = boardTab, none = { daily: 'Nobody has finished today’s puzzles yet.', yesterday: 'Nobody finished yesterday’s puzzles.', run: 'No solo runs yet.', climb: 'Nobody has climbed yet.' }[k];
+  const about = { daily: 'Points after 5 puzzles.', yesterday: 'Points after 5 puzzles.', run: 'Everyone’s best score.', climb: 'Puzzles cleared, on everyone’s best climb.' }[k], per = 3;
+  const extra = r => k === 'climb' ? 'Level ' + Math.min(10, 1 + Math.floor(r.cleared / per)) : k === 'run' ? plural(r.cleared, 'puzzle') : r.score <= 0 ? 'Out on ' + (r.cleared + 1) : mmss(r.ms);
+  return `<header class="hero slim"><h1>Leaderboard</h1><div class="ticks"></div></header><main class="sheet"><div class="seg four" role="group" aria-label="Which leaderboard">${[['daily', 'Today'], ['yesterday', 'Yesterday'], ['run', 'Solo run'], ['climb', 'Climb']].map(([x, t]) => `<button class="btn ${k === x ? 'on' : ''}" data-tab="${x}" aria-pressed="${k === x}">${t}</button>`).join('')}</div>
+    <p class="small">${about} If players are level, the quicker one is ahead.${b && k === 'daily' ? ' New puzzles in ' + inHours(b.next) + '.' : ''}</p>
+    ${!b ? '<p>Loading…</p>' : !b.rows.length ? `<p>${none}</p>` : `<ol class="board">${b.rows.map((r, i) => `${i && r.you && i === b.rows.length - 1 && r.place > b.rows[i - 1].place + 1 && b.total > i + 1 ? '<li class="gap" aria-hidden="true">…</li>' : ''}<li class="${r.you ? 'you' : ''}"><span class="place">${r.place}</span><span class="who">${esc(r.name)}${r.you ? ' (you)' : ''}</span><span class="t">${extra(r)}</span><b>${k === 'climb' ? r.cleared : r.score}</b></li>`).join('')}</ol><p class="small">${plural(b.total, 'player')}</p>`}
+    ${k === 'daily' && !dailyDone() ? '<button class="btn tape" data-do="daily2">Play today’s puzzles</button>' : ''}<button class="btn" data-do="home">Home</button></main>`;
 }
 
 function drawClock() {
@@ -644,7 +657,7 @@ const HELP = () => { const mode = st && !st.solo ? st.mode : room ? room.mode : 
 <h3>Mystery cards</h3><p>Each round opens with a card that changes one rule. Tap it at the top of the screen to read it again.</p>
 ${mode === 'points' ? P + B : B + P}
 <h3>On your own</h3>${SCORING()}`; };
-function openDialog(html) { const d = $('dlg'); d.innerHTML = html + '<div class="acts" style="margin-top:14px"><button class="btn go" data-do="close">Close</button></div>'; if (!d.open) d.showModal(); d.scrollTop = 0; }
+function openDialog(html, go) { const d = $('dlg'); d.innerHTML = html + `<div class="acts foot"><button class="btn ${go ? '' : 'go'}" data-do="close">Close</button>${go || ''}</div>`; if (!d.open) d.showModal(); d.scrollTop = 0; }
 
 const nameNow = () => { const n = $('name').value.trim(); if (!n) { toast('Type your name first.'); $('name').focus(); return null; } store.set('ne_name', n); return n; };
 const DO = {
@@ -656,13 +669,14 @@ const DO = {
   feed() { openDialog('<h2>Game log</h2><div class="feed">' + feed.slice().reverse().map(feedLine).join('') + '</div>'); },
   daily() { const name = nameNow(); if (!name) return; const go = () => soloSheet('daily'); if (dailyDone()) return DO.boards(); knowsHow() ? go() : firstTry(go); },
   run() { const name = nameNow(); if (!name) return; const go = () => soloSheet('run'); knowsHow() ? go() : firstTry(go); },
+  climb() { const name = nameNow(); if (!name) return; const go = () => soloSheet('climb'); knowsHow() ? go() : firstTry(go); },
   gosolo(b) { $('dlg').close(); goAlone(b.dataset.solo); },
   boards(b) { board = null; boardTab = b && b.dataset.tab || 'daily'; screen = 'board'; if ($('dlg').open) $('dlg').close(); askBoard(); render(); window.scrollTo(0, 0); },
   home() { if (st && st.solo) socket.emit('leave'); else { screen = 'home'; render(); } },
   scoring() { openDialog('<h2>Scoring</h2>' + SCORING(st && st.mode)); },
-  giveup() { $('dlg').close(); act('giveup'); }, again1() { goAlone('run'); },
+  stop() { if ($('dlg').open) $('dlg').close(); act('stop'); }, again1(b) { goAlone(b.dataset.solo); },
   daily2() { if (!store.get('ne_name')) { DO.home(); return toast('Type your name first.'); } knowsHow() ? soloSheet('daily') : firstTry(() => soloSheet('daily')); },
-  menu() { if (st.solo) return openDialog(`<h2>${st.mode === 'daily' ? 'Daily puzzles' : 'Solo run'}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="help">How to play</button>${st.mode === 'run' && !st.last ? '<button class="btn" data-do="giveup">End this run now</button>' : ''}<button class="btn" data-do="leave">Leave</button></div><p class="small" style="margin-top:10px">${st.last ? '' : `Your place is kept if you leave${st.phase === 'solve' ? ', but the clock keeps running' : ''}.`} Version ${st.version}</p>`); openDialog(`<h2>Table ${st.code}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="help">How to play</button><a class="btn" href="/log/${st.code}" download>Save game data</a><button class="btn" data-do="leave">Leave table</button></div><p class="small">Version ${st.version}</p>`); },
+  menu() { if (st.solo) return openDialog(`<h2>${SOLO[st.mode]}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="help">How to play</button>${st.mode !== 'daily' && !st.last && st.phase === 'reveal' ? `<button class="btn" data-do="stop">${st.mode === 'run' ? 'Stop and keep ' + plural(st.life, 'point') : 'End this climb'}</button>` : ''}<button class="btn" data-do="leave">Leave</button></div><p class="small" style="margin-top:10px">${st.last ? '' : `Your place is kept if you leave${st.phase === 'solve' ? ', but the clock keeps running' : ''}.`} Version ${st.version}</p>`); openDialog(`<h2>Table ${st.code}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="help">How to play</button><a class="btn" href="/log/${st.code}" download>Save game data</a><button class="btn" data-do="leave">Leave table</button></div><p class="small">Version ${st.version}</p>`); },
   close() { $('dlg').close(); },
   leave() { if ($('dlg').open) $('dlg').close(); socket.emit('leave'); },
   async share(b) { const url = b.dataset.link; try { if (navigator.share) await navigator.share({ title: 'Near Enough', text: 'Join my table', url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } } catch (e) { if (e.name !== 'AbortError') toast(url); } },

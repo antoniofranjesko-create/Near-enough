@@ -25,9 +25,18 @@ module.exports = {
   // Playing alone. You start with some points, and every puzzle takes some away or gives some back.
   solo: {
     start: 30, dailyPuzzles: 5,
-    maxLoss: 15, exact: 5, near: 5,        // lose 1 per 1 away, up to 15. Exact: +5. Within 5: +1 for each card left out
-    levelEvery: 5, levelSeconds: 10, minSeconds: 30, // solo run: every 5 puzzles, 1 away costs 1 more and the clock is 10 s shorter
+    exact: 15, near: [5, 4, 3, 2, 1],      // exact, then 1, 2, 3, 4 and 5 away. Further: lose 1 per 1 away
+    maxLoss: 20,                           // the most one puzzle can take, and what no answer costs
+    spareExact: 3, spareNear: 1,           // for each card left out: on an exact hit, and within 5
+    mathsOnly: 5,                          // an exact hit with + - x / and no cards in a row
     twists: ['max3', 'exact4', 'all5', 'mix', 'slide', 'maths', 'under', 'two'], // mystery cards on puzzles 3, 5, 7...
+    priceEvery: 2,                         // solo run: the price to play is 1, and goes up by 1 every 2 puzzles
+    // Climb: 10 levels. steps: how many steps the easiest exact answer takes. gap: how far off the best 1-step answer is, at least.
+    perLevel: 3, levelPrice: 2,            // the price to play is 2 x the level
+    levels: [
+      { steps: [1], seconds: 90 }, { steps: [1, 2], seconds: 90 }, { steps: [1, 2], seconds: 90, twist: true }, { steps: [2], seconds: 80 }, { steps: [2], seconds: 80, twist: true },
+      { steps: [2, 3], gap: 2, seconds: 70 }, { steps: [3], gap: 2, seconds: 70, twist: true }, { steps: [3], gap: 3, seconds: 60 }, { steps: [3, 4], gap: 3, seconds: 60, twist: true }, { steps: [4], gap: 4, seconds: 45, twist: true },
+    ],
   },
 
   // only: the mode a card belongs to (none = both). later: never in the first two rounds.

@@ -1,6 +1,6 @@
 # Near Enough
 
-Online playtest build. 2 to 6 players, phones or laptops, with computer players to fill seats. Also a daily set of 5 puzzles and an endless solo run, with leaderboards.
+Online playtest build. 2 to 6 players, phones or laptops, with computer players to fill seats. Also daily puzzles, a solo run and a 10-level climb, with leaderboards.
 
 ## Run it
 
@@ -16,7 +16,7 @@ npm test         # rules, side pots and 150 bot games
 2. Branch `main`, runtime Node, free plan.
 3. Build command `npm install`, start command `npm start`.
 
-`/version` shows which build is live.
+`/version` shows which build is live. `/health` also says whether scores are being saved.
 
 ## Keep the leaderboards
 

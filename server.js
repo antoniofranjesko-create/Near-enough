@@ -6,10 +6,11 @@ const G = require('./game/engine'), B = require('./game/bots'), S = require('./g
 const VERSION = require('./package.json').version;
 
 const app = express(), server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 60000 });
+const io = new Server(server, { maxHttpBufferSize: 120000 });
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/core.js', (q, r) => r.sendFile(path.join(__dirname, 'game', 'core.js')));
-app.get('/version', (q, r) => r.json({ version: VERSION }));
+app.get('/version', (q, r) => r.json({ version: VERSION }));   // quick, because Render asks for it all the time
+app.get('/health', async (q, r) => r.json({ version: VERSION, scores: await boards.status() }));
 app.get('/log/:code', (q, r) => {
   const room = rooms[String(q.params.code).toUpperCase()];
   if (!room || !room.game) return r.status(404).json({ error: 'No game at that table' });
@@ -128,8 +129,8 @@ function backToLobby(room) { clear(room); room.stamp = null; room.game = null; r
 // ---------- playing alone ----------
 // One run per player and mode. The clock is kept here, so closing the page doesn't stop it.
 const runs = new Map(), RUN_IDLE_MS = 24 * 3600000;
-const boardOf = run => run.mode === 'daily' ? run.seed : 'run';
-function newRun(mode, token, name, seed) { return { mode, token, name, seed: seed || (mode === 'daily' ? 'daily:' + S.today() : 'run:' + crypto.randomBytes(9).toString('hex')), i: 0, life: S.R.start, cleared: 0, ms: 0, log: [], rows: [], phase: null, sub: null, socket: null, timer: null, used: Date.now() }; }
+const MODES = ['daily', 'run', 'climb'], modeOf = d => MODES.includes(d.mode) ? d.mode : 'run', boardOf = run => run.mode === 'daily' ? run.seed : run.mode;
+function newRun(mode, token, name, seed) { return { mode, token, name, seed: seed || (mode === 'daily' ? 'daily:' + S.today() : mode + ':' + crypto.randomBytes(9).toString('hex')), i: 0, life: S.R.start, cleared: 0, ms: 0, log: [], rows: [], phase: null, sub: null, socket: null, timer: null, used: Date.now() }; }
 function runNext(run) {
   run.i++; run.sub = null; run.result = null; run.p = S.puzzle(run.seed, run.i);
   if (run.p.card.id === 'plain') runSolve(run); else { run.phase = 'intro'; run.deadline = null; }   // read the new rule before the clock starts
@@ -140,19 +141,20 @@ function runSolve(run) {
 }
 function runScore(run) {
   if (run.phase !== 'solve') return; clearTimeout(run.timer);
-  const times = S.level(run.seed, run.i), g = S.points(run.p, run.sub, times), before = run.life, ms = Math.min(run.total, Math.max(500, Math.round((Date.now() - run.began) * SPEED)));
-  run.life = S.after(run.seed, before, g.total); run.ms += ms; if (run.life > 0) run.cleared = run.i;
+  const g = S.points(run.seed, run.i, run.sub), before = run.life, ms = Math.min(run.total, Math.max(500, Math.round((Date.now() - run.began) * SPEED)));
+  run.life = S.after(before, g.total); run.ms += ms; if (run.life > 0) run.cleared = run.i;
   run.log.push({ t: run.sub && run.sub.tree, ms });
-  run.result = { ...g, before, after: run.life, times, sub: run.sub, best: S.best(run.p, times) };
+  run.result = { ...g, before, after: run.life, sub: run.sub, best: S.best(run.p) };
   run.rows.push({ i: run.i, targets: run.p.targets, card: run.p.card.name, text: run.sub && run.sub.text, value: run.sub && run.sub.value, distance: run.sub && run.sub.distance, total: g.total });
   run.phase = 'reveal'; run.last = S.ended(run.seed, run.life, run.i); if (run.last) runRecord(run);
 }
-function runRecord(run) { if (run.mode === 'run' && !run.cleared) return; run.saved = boards.add(boardOf(run), run.token, { name: run.name, score: run.life, cleared: run.cleared, ms: run.ms }).catch(e => console.error(e)); }
+function runRecord(run) { if (run.mode === 'run' ? !run.life : run.mode === 'climb' && !run.cleared) return;   // out of points in a solo run means no score
+  run.saved = boards.add(boardOf(run), run.token, { name: run.name, score: run.life, cleared: run.cleared, ms: run.ms }).catch(e => console.error(e)); }
 function runView(run) {
   const p = run.p, hidden = run.phase === 'intro', c = p.card;
   return {
     version: VERSION, solo: true, mode: run.mode, key: run.seed + '/' + run.i, seed: run.seed, round: run.i, rounds: run.mode === 'daily' ? S.R.dailyPuzzles : 0, phase: run.phase, last: !!run.last,
-    you: 'me', players: [{ id: 'me', name: run.name, chips: run.life, online: true }], order: ['me'], life: run.life, start: S.R.start, cleared: run.cleared, ms: run.ms, times: S.level(run.seed, run.i), rules: S.R,
+    you: 'me', players: [{ id: 'me', name: run.name, chips: run.life, online: true }], order: ['me'], life: run.life, start: S.R.start, cleared: run.cleared, ms: run.ms, rules: S.R, level: S.level(run.seed, run.i), price: S.price(run.seed, run.i), nextPrice: S.price(run.seed, run.i + 1), nextLevel: S.level(run.seed, run.i + 1), stopped: !!run.stopped,
     mystery: { id: c.id, name: c.name, rule: c.rule, mods: c.mods }, targets: hidden ? null : p.targets, suit: hidden ? null : p.suit, hand: hidden ? [] : p.hand, handSize: S.HAND, shared: null,
     left: run.phase === 'solve' ? Math.max(0, run.deadline - Date.now()) : null, total: run.phase === 'solve' ? run.total : null, solver: true, done: false, ready: false, feedAt: 0, feed: [],
     sub: run.sub && { text: run.sub.text, value: run.sub.value, distance: run.sub.distance, cards: run.sub.cards }, result: run.result, rows: run.phase === 'over' ? run.rows : null,
@@ -162,11 +164,12 @@ function runView(run) {
 function sendRun(run) { run.used = Date.now(); if (run.socket) run.socket.emit('state', runView(run)); }
 // A run the server has forgotten (it restarts when nobody plays) comes back from the answers kept on the player's device.
 function rebuild(mode, token, name, d) {
-  const seed = String(d.seed || ''); if (mode === 'daily' ? !/^daily:\d{4}-\d\d-\d\d$/.test(seed) || seed !== 'daily:' + S.today() : !/^run:[0-9a-f]{18}$/.test(seed)) return null;
+  const seed = String(d.seed || ''); if (mode === 'daily' ? !/^daily:\d{4}-\d\d-\d\d$/.test(seed) || seed !== 'daily:' + S.today() : !new RegExp('^' + mode + ':[0-9a-f]{18}$').test(seed)) return null;
   const r = S.replay(seed, d.log); if (!r) return null;
   const run = newRun(mode, token, name, seed); Object.assign(run, { i: r.rows.length, life: r.life, cleared: r.cleared, ms: r.ms, last: r.over, log: r.rows.map(x => ({ t: x.sub && x.sub.tree, ms: x.ms })) });
   run.rows = r.rows.map(x => { const p = S.puzzle(seed, x.i); return { i: x.i, targets: p.targets, card: p.card.name, text: x.sub && x.sub.text, value: x.sub && x.sub.value, distance: x.sub && x.sub.distance, total: x.gain.total }; });
-  if (run.i) { const x = r.rows[run.i - 1], times = S.level(seed, run.i); run.p = S.puzzle(seed, run.i); run.sub = x.sub; run.phase = 'reveal'; run.result = { ...x.gain, before: run.i > 1 ? r.rows[run.i - 2].life : S.R.start, after: run.life, times, sub: x.sub, best: S.best(run.p, times) }; }
+  if (run.i) { const x = r.rows[run.i - 1]; run.p = S.puzzle(seed, run.i); run.sub = x.sub; run.phase = 'reveal'; run.result = { ...x.gain, before: run.i > 1 ? r.rows[run.i - 2].life : S.R.start, after: run.life, sub: x.sub, best: S.best(run.p) }; }
+  if (d.stop && mode !== 'daily' && run.i && !run.last) { run.last = run.stopped = true; run.phase = 'over'; }
   if (run.last) runRecord(run);
   return run;
 }
@@ -185,7 +188,7 @@ io.on('connection', socket => {
   const hold = r => { dropRun(); if (r.socket && r.socket !== socket) r.socket.emit('replaced'); run = r; r.socket = socket; runs.set(r.mode + ':' + r.token, r); };
   // start: begin, or carry on with a run that isn't finished. d.saved = { seed, log } from the device.
   on('alone', async d => {
-    const mode = d.mode === 'daily' ? 'daily' : 'run', token = tokenOf(d); if (room || !token) return;
+    const mode = modeOf(d), token = tokenOf(d); if (room || !token) return;
     // resume means the page lost its connection, so carry on whatever it was showing
     const stale = r => r && !d.resume && (mode === 'daily' ? r.seed !== 'daily:' + S.today() : r.last);
     let r = runs.get(mode + ':' + token); if (stale(r)) r = null;
@@ -198,19 +201,19 @@ io.on('connection', socket => {
   // scores this device remembers, in case the server has forgotten them
   on('remember', d => {
     const token = tokenOf(d); if (!token || !Array.isArray(d.runs)) return;
-    for (const x of d.runs.slice(0, 2)) { if (!x || typeof x !== 'object') continue; const mode = x.mode === 'daily' ? 'daily' : 'run', mine = runs.get(mode + ':' + token); if (mine && mine.seed === x.seed) continue; const r = rebuild(mode, token, plainName(x.name), x); if (r && mode === 'daily' && !mine) runs.set(mode + ':' + token, r); }
+    for (const x of d.runs.slice(0, 3)) { if (!x || typeof x !== 'object') continue; const mode = modeOf(x), mine = runs.get(mode + ':' + token); if (mine && mine.seed === x.seed) continue; const r = rebuild(mode, token, plainName(x.name), x); if (r && mode === 'daily' && !mine) runs.set(mode + ':' + token, r); }
   });
   on('board', async d => {
-    const token = tokenOf(d), day = S.today(d.which === 'yesterday' ? Date.now() - 86400000 : Date.now()), which = ['daily', 'yesterday', 'run'].includes(d.which) ? d.which : 'daily';
+    const token = tokenOf(d), day = S.today(d.which === 'yesterday' ? Date.now() - 86400000 : Date.now()), which = ['daily', 'yesterday', 'run', 'climb'].includes(d.which) ? d.which : 'daily';
     if (run && run.saved) await run.saved;
-    socket.emit('board', { which, day: which === 'run' ? null : day, next: S.untilTomorrow(), puzzles: S.R.dailyPuzzles, ...await boards.view(which === 'run' ? 'run' : 'daily:' + day, token) });
+    socket.emit('board', { which, day, next: S.untilTomorrow(), puzzles: S.R.dailyPuzzles, ...await boards.view(which === 'run' || which === 'climb' ? which : 'daily:' + day, token) });
   });
   function runAct(d) {
     if (d.type === 'submit' && run.phase === 'solve') { if (d.tree === null) run.sub = null; else { const r = S.check(run.p, d.tree); if (r.err) return fail(r.err); run.sub = r.sub; } }
     else if (d.type === 'done' && run.phase === 'solve') { if (run.sub) runScore(run); }
     else if (d.type === 'ready' && run.phase === 'intro') runSolve(run);
     else if (d.type === 'ready' && run.phase === 'reveal') { if (run.last) run.phase = 'over'; else runNext(run); }
-    else if (d.type === 'giveup' && run.mode === 'run' && !run.last) { clearTimeout(run.timer); run.last = true; run.phase = 'over'; runRecord(run); }
+    else if (d.type === 'stop' && run.mode !== 'daily' && run.phase === 'reveal' && !run.last) { run.last = run.stopped = true; run.phase = 'over'; runRecord(run); }   // only between puzzles
     else return;
     sendRun(run);
   }
