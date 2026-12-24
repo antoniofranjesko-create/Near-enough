@@ -7,7 +7,10 @@ module.exports = {
   lastRoundTimes: 2,     // points mode: the last round is worth this many times as much
   lateBlindTimes: 1,     // betting mode: blinds in the last two rounds are this many times as big
   rounds: 6, startingChips: 10,
-  values: [[1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [10, 1]], // [value, copies per suit]
+  // two decks, [value, copies per suit]: 48 small cards and 16 big ones
+  small: [[1, 1], [2, 2], [3, 3], [4, 3], [5, 3]],
+  big: [[10, 2], [20, 1], [30, 1]],
+  dealOrder: ['small', 'small', 'big', 'big', 'small'], // so every hand is 2 big and 3 small
   suits: ['S', 'H', 'D', 'C'],
   firstDeal: 3, secondDeal: 2,
   minCards: 1, maxCards: 5,
@@ -15,6 +18,7 @@ module.exports = {
   solveSeconds: 90,
   maxBets: [3, 5, 10, 0], maxBet: 0, // most a player can put in per betting round, blind not included; 0 = no limit
   introSeconds: 45,      // time to read the mystery card; ends early when everyone is ready
+  firstIntroSeconds: 120, // round 1 waits longer, so new players can finish the tutorial
   turnSeconds: 60,       // a bet, bid or backing; then check, pass or fold automatically
   passSeconds: 15, marketSeconds: 30, claimSeconds: 15, lateSecondsLeft: 30,
 

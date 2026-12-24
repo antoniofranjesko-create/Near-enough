@@ -6,11 +6,12 @@ const C = require('./core');
 
 const rint = n => crypto.randomInt(n);
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-function freshDeck() {
+const isBig = c => cfg.big.some(x => x[0] === c.v);
+function freshDecks() {
   const d = [];
-  for (const [v, copies] of cfg.values) for (const s of cfg.suits) for (let k = 0; k < copies; k++) d.push({ v, s });
+  for (const [v, copies] of cfg.small.concat(cfg.big)) for (const s of cfg.suits) for (let k = 0; k < copies; k++) d.push({ v, s });
   shuffle(d); d.forEach((c, i) => { c.id = 'c' + i; });   // ids are given after the shuffle, so they say nothing about the card
-  return d;
+  return { small: d.filter(c => !isBig(c)), big: d.filter(isBig) };
 }
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const chips = n => n + (n === 1 ? ' chip' : ' chips');
@@ -43,11 +44,11 @@ const say = (g, t, more) => { g.feed.push(Object.assign({ r: g.round, p: g.phase
 const order = g => g.players.map((_, i) => g.players[(g.dealer + 1 + i) % N(g)]);
 // every card a player may use, the shared card included
 const holding = (g, p) => g.shared ? p.hand.concat(g.shared) : p.hand;
-const deal = (g, p, n) => { for (let i = 0; i < n; i++) p.hand.push(g.deck.pop()); };
+const deal = (g, p, n) => { for (let i = 0; i < n; i++) p.hand.push(g.decks[cfg.dealOrder[p.hand.length]].pop()); };
 
 function startRound(g) {
   g.round++; g.dealer = (g.dealer + 1) % N(g);
-  g.deck = freshDeck(); g.mystery = g.mysteryDeck[(g.round - 1) % g.mysteryDeck.length];
+  g.decks = freshDecks(); g.mystery = g.mysteryDeck[(g.round - 1) % g.mysteryDeck.length];
   g.shared = null; g.result = null; g.bid = null; g.offers = []; g.turn = null; g.secondDone = false;
   g.pot = g.carry; g.carry = 0;
   const m = mods(g);
@@ -204,8 +205,8 @@ function back(g, p, id) {
 function secondDeal(g) {
   g.turn = null; const m = mods(g);
   const n = m.shared || m.late ? cfg.secondDeal - 1 : cfg.secondDeal;
-  for (const p of live(g)) deal(g, p, n);
-  if (m.shared) g.shared = g.deck.pop();
+  for (const p of live(g)) { deal(g, p, n); if (g.mode === 'points') p.hand.sort((a, b) => isBig(b) - isBig(a)); }   // big cards first
+  if (m.shared) g.shared = g.decks[cfg.dealOrder[cfg.dealOrder.length - 1]].pop();
   if (m.step) { g.phase = m.step; for (const p of g.players) p.done = false; }
   else startSolve(g);
 }
@@ -425,4 +426,4 @@ function timeUp(g) {
   else if (g.phase === 'claim') reveal(g);
 }
 
-module.exports = { newGame, score, claim, mysteryDeck, order, say, choose, raiseMax, byId, live, holding, solvers, mods, betOptions, bidMax, solveSeconds, afterIntro, bet, bid, back, choosePass, offer, reply, accept, submit, setDone, dealLate, endSolve, next, timeUp, cfg };
+module.exports = { newGame, isBig, score, claim, mysteryDeck, order, say, choose, raiseMax, byId, live, holding, solvers, mods, betOptions, bidMax, solveSeconds, afterIntro, bet, bid, back, choosePass, offer, reply, accept, submit, setDone, dealLate, endSolve, next, timeUp, cfg };

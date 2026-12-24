@@ -104,6 +104,24 @@ h1,h2,p{margin:0}
 .mc p{font-size:19px;font-weight:500;margin:0}
 .mc .more{margin-top:12px;padding-top:10px;border-top:2px dashed var(--line);font-size:16px;font-weight:600}
 #pop .btn{width:100%;margin-top:18px;min-height:54px;font-size:18px;border-color:#fff}
+/* quick tutorial: three cards before the first mystery card */
+.mc.tut{transform:none;animation:none;text-align:left;padding:14px 16px 16px;max-height:calc(100dvh - 116px);overflow:auto}
+.tut .top{font-size:15px;display:flex;justify-content:space-between;align-items:center;margin:-6px 0 0;min-height:40px}
+.tut h2{font-size:36px;margin:0 0 6px}
+.tut p{font-size:17px;line-height:1.35}
+.tut p+p,.tut .pts+p{margin-top:10px}
+.tut .goal{display:flex;align-items:baseline;justify-content:space-between;gap:10px;background:var(--tape);border-radius:10px;padding:8px 12px;margin:10px 0 8px;font-weight:600}
+.tut .goal b{font:700 52px/.9 var(--num)}
+.tut .try{background:#DDE3EB;border-radius:10px;padding:8px}
+.tut .try .ops{grid-template-columns:repeat(4,1fr);margin-top:7px}
+.tut .tiles{min-height:74px}.tut .tile{min-width:72px}
+.tut .hint{outline:3px solid var(--D);outline-offset:2px;animation:hint 1.1s ease-in-out infinite}
+.tut .say{min-height:24px;margin-top:9px;font-weight:700}
+.tut .pts{margin:10px 0}
+.tut ol{margin:0 0 10px;padding-left:22px;font-size:17px}.tut li{padding:2px 0}
+.tut .em{min-height:96px}
+@media (max-height:700px){.mc.tut h2{font-size:31px}.tut p,.tut ol{font-size:16px}.tut .goal b{font-size:42px}.tut .tile{height:62px}.tut .tiles{min-height:62px}.tut .try .ops button{min-height:44px}#pop .tut+.btn{margin-top:12px}}
+@keyframes hint{50%{outline-color:transparent}}
 @keyframes flip{from{transform:rotate(-1.5deg) rotateY(90deg) scale(.9)}}
 /* points */
 .pts{display:flex;gap:6px}.pts span{flex:1;background:var(--paper);border-radius:8px;text-align:center;padding:6px 2px;font-size:14px;font-weight:600}.pts b{display:block;font:700 28px/1 var(--num)}
@@ -158,7 +176,7 @@ h1,h2,p{margin:0}
 .res .a{display:flex;justify-content:space-between;gap:10px;font-weight:700}
 .res .b{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:14.5px;margin-top:3px}
 .notes{margin:0;padding-left:18px;font-size:15px}
-.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;font-weight:600;padding:12px 18px;border-radius:10px;max-width:min(90vw,480px);width:max-content;z-index:30}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;font-weight:600;padding:12px 18px;border-radius:10px;max-width:min(90vw,480px);width:max-content;z-index:30;pointer-events:none}
 dialog{border:0;border-radius:14px;padding:20px;max-width:min(94vw,520px);max-height:86dvh;overflow:auto;color:var(--ink);background:#fff}
 dialog::backdrop{background:#14213db3}
 dialog h2{font:700 32px/1 var(--num);margin:0 0 10px}
@@ -192,7 +210,8 @@ let screen = 'home', room = null, st = null, clockEnd = null, clockTotal = null;
 let ws = { tiles: [], sel: null, op: null, hist: [], round: 0 }, pickId = null, bidVal = null, best = null, newCards = new Set(), feed = [], raiseTo = null, popped = 0;
 const urlCode = (new URLSearchParams(location.search).get('table') || '').toUpperCase().slice(0, 4);
 
-let toastT; function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200); }
+let toastT; function toast(m) { const t = $('toast'), k = screen === 'game' && $('deck'); t.style.bottom = k && k.offsetHeight ? k.offsetHeight + 14 + 'px' : ''; t.textContent = m;   // never over the buttons
+  t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200); }
 const act = (type, d) => socket.emit('act', Object.assign({ type }, d));
 
 // ---------- connection ----------
@@ -210,7 +229,7 @@ socket.on('state', s => {
   if (!old || old.round !== s.round) { best = null; bidVal = null; pickId = null; }
   if (!old || old.phase !== s.phase) { pickId = null; if (s.phase === 'solve' && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(60); }
   syncTiles(); render();
-  if (s.phase === 'intro' && !s.ready) { if (popped !== s.round) { popped = s.round; popCard(true); } } else if ($('pop').open && $('pop').dataset.live) $('pop').close();
+  if (s.phase === 'intro' && !s.ready) { if (popped !== s.round) { popped = s.round; if (s.round === 1 && !tutSeen(s.mode)) openTut(true); else popCard(true); } } else if ($('pop').open && $('pop').dataset.live) { if (tut) toast('Round 1 has started. The tutorial is in the menu.'); $('pop').close(); }
 });
 function goHome() { store.set('ne_room', null); room = st = null; screen = 'home'; if ($('pop').open) $('pop').close(); render(); }
 
@@ -236,11 +255,11 @@ function tapTile(i) {
   if (ws.op) {
     const r = Core.calc(ws.op, a.value, b.value); if (r.err) { toast(r.err + '.'); return; }
     made = { tree: { op: ws.op, l: a.tree, r: b.tree }, ids: a.ids.concat(b.ids), value: r.v };
-  } else if (a.tree.n && b.tree.n && !st.mystery.mods.noJoin) {
-    const ids = a.ids.concat(b.ids); made = { tree: { n: ids }, ids, value: +ids.map(i => cardOf(i).v).join('') };
+  } else if (!st.mystery.mods.noJoin) {
+    const ids = a.ids.concat(b.ids), plain = a.tree.n && b.tree.n; made = { tree: plain ? { n: ids } : { op: '&', l: a.tree, r: b.tree }, ids, value: Core.calc('&', a.value, b.value).v };
+    if (!plain && !store.get('ne_row')) { store.set('ne_row', 1); toast(`${a.value} and ${b.value} in a row make ${made.value}. Tap Undo if you didn’t mean to.`); }
   }
   if (!made) {
-    if (!st.mystery.mods.noJoin) toast('Only cards can go in a row, not results. Join them first, then do the maths.');
     ws.sel = i; return renderDeck();
   }
   snap(); ws.tiles = ws.tiles.filter(t => t !== b).map(t => t === a ? made : t); ws.sel = ws.tiles.indexOf(made); ws.op = null; renderDeck();
@@ -287,7 +306,7 @@ function deckHtml() {
   if (!t && !ws.hist.length && !solving) return h + (betting ? acts() : '');   // signs appear once a card is picked
   h += '<div class="ops">' + ['+', '-', '*', '/'].map(o => `<button data-op="${o}" class="${ws.op === o ? 'on' : ''}" aria-pressed="${ws.op === o}" aria-label="${{ '+': 'add', '-': 'subtract', '*': 'multiply', '/': 'divide' }[o]}" ${m.ops && !m.ops.includes(o) ? 'disabled' : ''}>${Core.SIGN[o]}</button>`).join('') +
     `<button class="word" data-do="undo" ${ws.hist.length ? '' : 'disabled'}>Undo</button><button class="word" data-do="clear">Clear</button></div>`;
-  let left = m.noJoin ? 'Tap a card, a sign, then another card.' : 'Tap two cards to join them, or put a sign between.', right = '', err = null;
+  let left = m.noJoin ? 'Tap a card, a sign, then another card.' : 'Tap two cards to put them in a row, or use a sign between.', right = '', err = null;
   if (t) {
     const e = Core.evaluate(t.tree, cards(), m), used = e.used || [];
     left = ws.op ? `${t.value} ${Core.SIGN[ws.op]} …` : esc(Core.text(t.tree, cards())) + (t.tree.n ? '' : ' = ' + t.value);
@@ -462,11 +481,54 @@ function renderGame() {
 }
 // The mystery card fills the screen at the start of each round. Tap it in the header to see it again.
 function popCard(live) {
+  tut = null; $('pop').setAttribute('aria-label', 'Mystery card');
   const s = st, d = $('pop'), more = s.mode === 'points' ? (s.lastTimes > 1 ? 'Last round: everything counts double.' : '') : s.big ? `Big blind: pay ${s.mystery.blind} chips to play, or sit out for free.` : `Small blind: everyone pays ${plural(s.mystery.blind, 'chip')}.`;
   if (live) d.dataset.live = 1; else delete d.dataset.live;
   d.innerHTML = `<div class="mc"><div class="top">Round ${s.round} of ${s.rounds}: mystery card</div><div class="em" aria-hidden="true">${EMBLEM[s.mystery.id] || '?'}</div><h2>${esc(s.mystery.name)}</h2><p>${esc(s.mystery.rule)}</p>${more ? `<p class="more">${more}</p>` : ''}</div><button class="btn go" data-do="${live && s.mode === 'points' ? 'popready' : 'popclose'}">${!live ? 'Close' : s.mode === 'points' ? 'I’m ready' : 'See my cards'}</button>`;
   if ($('dlg').open) $('dlg').close(); if (!d.open) d.showModal();
 }
+// ---------- quick tutorial ----------
+// Opens by itself in round 1 of the first game in each mode on this device. Someone who knows the other mode only sees what differs.
+const tutDone = {}, tutSeen = m => !!(tutDone[m] || store.get('ne_tut_' + m));
+let tut = null;
+function openTut(live) {
+  const mode = st ? st.mode : room ? room.mode : 'points', other = mode === 'points' ? 'betting' : 'points';
+  tut = { live, mode, at: 0, step: 0, first: 0, pages: live && tutSeen(other) ? ['win'] : ['make', 'win', 'mystery'] };
+  const d = $('pop'); if (live) d.dataset.live = 1; else delete d.dataset.live;
+  d.setAttribute('aria-label', 'Quick tutorial'); if ($('dlg').open) $('dlg').close(); drawTut(); if (!d.open) d.showModal(); $('tutgo').focus();
+}
+const TUTCARDS = [{ v: 5, s: 'C' }, { v: 3, s: 'D' }, { v: 5, s: 'H' }];
+function tutMake() {
+  const { step, first } = tut, last = 2 - first, tile = (i, hint, sel) => `<button class="tile ${TUTCARDS[i].s}${sel ? ' sel' : ''}${hint ? ' hint' : ''}" data-tut="${i}" aria-label="${TUTCARDS[i].v} of ${SUIT[TUTCARDS[i].s]}"><span>${TUTCARDS[i].v}</span><span class="s">${GLYPH[TUTCARDS[i].s]}</span></button>`;
+  const made = v => `<div class="tile sel made S"><span>${v}</span></div>`;
+  const tiles = step < 2 ? [0, 1, 2].map(i => tile(i, step ? i === 1 : i === 0, step === 1 && i === first)).join('') : step < 4 ? made(53) + tile(last, step === 3) : made(265);
+  const say = ['Try it: tap the 5.', 'Now tap the 3 to put it next to the 5.', 'That makes 53. Now tap ×.', 'Now tap the other 5.', '53 × 5 = 265. Exact!'][step], away = ['the target', '260 away', '212 away', '212 away', 'exact!'][step];
+  return `<h2>Hit the target</h2><p>Everyone gets the same target. Use your cards to get as close as you can.</p>
+<div class="goal"><b>265</b><span>${away}</span></div><div class="try"><div class="tiles">${tiles}</div><div class="ops">${['+', '−', '×', '÷'].map((o, i) => `<button data-tut="${o}" aria-label="${['add', 'subtract', 'multiply', 'divide'][i]}" class="${o === '×' ? (step === 2 ? 'hint' : step === 3 ? 'on' : '') : ''}">${o}</button>`).join('')}</div></div>
+<p class="say" aria-live="polite">${say}</p><p>In the game you get 2 big cards (10, 20 or 30), 3 small ones (1 to 5) and 90 seconds.</p>`;
+}
+function tutWin() {
+  const src = st || room || {}, rounds = src.rounds || 6, pts = src.points || [5, 3, 2, 1], n = src.players ? Math.max(2, src.players.length) : 4;
+  const level = `<p><b>Same distance?</b> Fewer cards wins, so 53 × 5 beats 255 + 10.</p><p>For other ties, tap <b>What wins?</b> at the top.</p>`;
+  if (tut.mode === 'betting') return `<h2>Closest takes the pot</h2><ol><li>You see 3 cards and the target.</li><li>Check, bet, call or fold.</li><li>If you’re still in, you get 2 more cards.</li><li>Solve, then show. Closest wins.</li></ol><p>You start with 10 chips. Most chips after ${rounds} rounds wins.</p>${level}`;
+  return `<h2>Closest scores most</h2><div class="pts">${['1st', '2nd', '3rd', '4th', 'Rest'].slice(0, n).map((x, i) => `<span><b>${pts[i] || 0}</b>${x}</span>`).join('')}</div><p>Most points after ${rounds} rounds wins. The last round counts double.</p>${level}`;
+}
+const tutMystery = () => `<h2>A new rule each round</h2><div class="em" aria-hidden="true">?</div><p>Each round opens with a mystery card that changes one rule.</p><p>The rule stays at the top of the screen. Tap it to read it again.</p>`;
+function drawTut() {
+  const t = tut, page = t.pages[t.at], end = t.at === t.pages.length - 1;
+  $('pop').innerHTML = `<div class="mc tut"><div class="top"><span>Quick tutorial${t.pages.length > 1 ? `: ${t.at + 1} of ${t.pages.length}` : ''}</span>${end ? '' : '<button class="link" data-do="tutskip">Skip</button>'}</div>${page === 'make' ? tutMake() : page === 'win' ? tutWin() : tutMystery()}</div><button class="btn go" id="tutgo" data-do="tutnext">${!end ? 'Next' : t.live ? 'Show the first mystery card' : 'Done'}</button>`;
+}
+function tapTut(k) {
+  if (!tut || tut.pages[tut.at] !== 'make') return; const s = tut.step;
+  if (s === 0 && (k === '0' || k === '2')) tut.first = +k; else if (!(s === 1 && k === '1' || s === 2 && k === '×' || s === 3 && k === String(2 - tut.first))) return;
+  tut.step++; const box = $('pop').querySelector('.mc').scrollTop; drawTut(); $('pop').querySelector('.mc').scrollTop = box; ($('pop').querySelector('.hint') || $('tutgo')).focus({ preventScroll: true });
+}
+function endTut() {
+  const t = tut; tut = null; if (!t) return; tutDone[t.mode] = 1; store.set('ne_tut_' + t.mode, 1);
+  if (t.live && st && st.phase === 'intro' && !st.ready) popCard(true); else $('pop').close();
+}
+$('pop').addEventListener('cancel', e => { if (tut) { e.preventDefault(); endTut(); } });
+
 function drawClock() {
   if (screen !== 'game' || !st) return; const n = $('needle'), c = $('clock'); if (!n) return;
   const left = clockEnd == null ? null : Math.max(0, clockEnd - performance.now());
@@ -483,10 +545,11 @@ const RANKS = () => `<ol class="rank">
 <li><span class="k">4</span><div><b>Most cards in the target’s suit</b><div class="ex"><span>Target suit <b class="S" style="display:inline">${GLYPH.S}</b></span><span>${cs('4S 1S 2D')} 2 spades</span><span><span class="beats">beats</span> ${cs('4H 1S 2D')} 1 spade</span></div></div></li>
 <li><span class="k">5</span><div><b>Still level? Both win</b></div></li></ol>`;
 const HELP = () => { const mode = st ? st.mode : room ? room.mode : 'points', P = `<h3>Points mode</h3><div class="pts">${[['1st', 5], ['2nd', 3], ['3rd', 2], ['4th', 1], ['Rest', 0]].map(x => `<span><b>${x[1]}</b>${x[0]}</span>`).join('')}</div><p style="margin-top:8px">Most points after 6 rounds wins. The last round counts double.</p>`,
-  B = `<h3>Betting mode</h3><p>You start with 10 chips. The best answer takes the pot, and most chips after 6 rounds wins.</p><ul><li><b>Blinds.</b> In a small blind round everyone pays 1 chip. In a big blind round you pay 2 to play, or sit out for free.</li><li><b>Bet.</b> You see 3 cards and the target, then check, bet, call, raise or fold. Your last 2 cards come after.</li><li><b>All in.</b> You win from each player only as much as you put in. The rest is a side pot.</li><li><b>No chips?</b> The bank pays your blind, so nobody is knocked out.</li></ul>`;
+  B = `<h3>Betting mode</h3><p>You start with 10 chips. The best answer takes the pot, and most chips after 6 rounds wins.</p><ul><li><b>Blinds.</b> In a small blind round everyone pays 1 chip. In a big blind round you pay 2 to play, or sit out for free.</li><li><b>Bet.</b> You see 3 cards (1 big, 2 small) and the target, then check, bet, call, raise or fold. Your other big and small card come after.</li><li><b>All in.</b> You win from each player only as much as you put in. The rest is a side pot.</li><li><b>No chips?</b> The bank pays your blind, so nobody is knocked out.</li></ul>`;
   return `<h2>How to play</h2>
-<p>Everyone gets 5 cards and the same target. Get as close as you can in 90 seconds.</p>
-<h3>Making an answer</h3><ul><li>Use as many of your 5 cards as you like, each once.</li><li>Put cards in a row to make a bigger number: 4, 1 and 1 make 411. Tap one, then the next.</li><li>Tap a sign in between to use + − × ÷. Every step must be a whole number, 1 or more.</li><li>Only cards can go in a row, not results. Make the row first, then do the maths.</li></ul>
+<button class="btn tape" style="width:100%;margin-bottom:12px" data-do="tut">Quick tutorial</button>
+<p>Everyone gets the same target and 5 cards: 2 big (10, 20 or 30) and 3 small (1 to 5). Get as close as you can in 90 seconds.</p>
+<h3>Making an answer</h3><ul><li>Use as many of your 5 cards as you like, each once.</li><li>Put cards in a row to make a bigger number: 4, 1 and 1 make 411. Tap one, then the next.</li><li>Tap a sign in between to use + − × ÷. Every step must be a whole number, 1 or more.</li><li>Results can go in a row too. Make 3 × 4 = 12, then tap 5 to get 125. It’s written (3 × 4) & 5.</li><li>To leave a yellow number and start another, tap it once first.</li></ul>
 <h3>What wins</h3><p>Go down the list only if players are level.</p>${RANKS()}
 <h3>Mystery cards</h3><p>Each round opens with a card that changes one rule. Tap it at the top of the screen to read it again.</p>
 ${mode === 'points' ? P + B : B + P}`; };
@@ -505,6 +568,7 @@ const DO = {
   leave() { if ($('dlg').open) $('dlg').close(); socket.emit('leave'); },
   async share(b) { const url = b.dataset.link; try { if (navigator.share) await navigator.share({ title: 'Near Enough', text: 'Join my table', url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } } catch (e) { if (e.name !== 'AbortError') toast(url); } },
   bot() { socket.emit('addBot'); }, start() { socket.emit('start'); }, again() { socket.emit('again'); },
+  tut() { openTut(false); }, tutskip: endTut, tutnext() { if (tut.at === tut.pages.length - 1) return endTut(); tut.at++; drawTut(); $('tutgo').focus(); },
   ready() { act('ready'); }, myst() { popCard(false); }, popclose() { $('pop').close(); }, popready() { $('pop').close(); act('ready'); }, undo, clear: clearAll,
   submit() { const t = ws.tiles[ws.sel]; if (t) act('submit', { tree: t.tree }); },
   done() { act('done', { on: !st.done }); },
@@ -514,6 +578,7 @@ const DO = {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
   if (d.do) DO[d.do](b);
+  else if (d.tut !== undefined) tapTut(d.tut);
   else if (d.tile) tapTile(+d.tile); else if (d.op) tapOp(d.op);
   else if (d.bet) act('bet', { what: d.bet, to: raiseTo });
   else if (d.raise) { raiseTo = d.raise === 'max' ? st.raiseMax : raiseTo + +d.raise; render(); }

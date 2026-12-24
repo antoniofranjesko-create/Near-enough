@@ -1,6 +1,7 @@
 // NEAR ENOUGH: answers, ranking and the solver. Runs in Node and in the browser.
 // A card is { id, v, s }. An answer is a tree: { n: [cardId, ...] } for a card or
-// a join, or { op: '+', l: tree, r: tree }.
+// some cards in a row, or { op: '+', l: tree, r: tree }. The op '&' puts a result in a
+// row with a card or another result: (3 × 4) & 5 is 125.
 (function (root, make) {
   if (typeof module === 'object' && module.exports) module.exports = make();
   else root.Core = make();
@@ -12,6 +13,7 @@
     if (op === '-') return a - b >= 1 ? { v: a - b } : { err: a + ' − ' + b + ' goes below 1' };
     if (op === '*') return { v: a * b };
     if (op === '/') return a % b === 0 ? { v: a / b } : { err: a + ' ÷ ' + b + ' isn’t a whole number' };
+    if (op === '&') return { v: +(String(a) + b) };
     return { err: 'Unknown sum' };
   }
 
@@ -37,8 +39,8 @@
       }
       const a = walk(t.l), b = walk(t.r);
       if (err) return 0;
-      if (mods.ops && !mods.ops.includes(t.op)) { err = 'Only join, + and − this round'; return 0; }
-      ops++;
+      if (t.op !== '&' && mods.ops && !mods.ops.includes(t.op)) { err = 'Only join, + and − this round'; return 0; }
+      if (t.op === '&') joins++; else ops++;
       const r = calc(t.op, a, b);
       if (r.err) { err = r.err; return 0; }
       if (!Number.isSafeInteger(r.v)) { err = 'That number is too big'; return 0; }
@@ -80,86 +82,91 @@
   }
   function cmp(a, b) { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; }
 
-  const SIGN = { '+': '+', '-': '−', '*': '×', '/': '÷' };
+  const SIGN = { '+': '+', '-': '−', '*': '×', '/': '÷', '&': '&' };
   function lastCard(t) { while (!t.n) t = t.r; return t.n[t.n.length - 1]; }
   // Text form with only the brackets that are needed.
   function text(t, cards) {
     const v = new Map(cards.map(c => [c.id, c.v]));
-    const P = { '+': 1, '-': 1, '*': 2, '/': 2 };
+    const P = { '+': 1, '-': 1, '*': 2, '/': 2, '&': 3 };
     return (function w(t, parent, right) {
       if (t.n) return t.n.map(i => v.get(i)).join('');
       const s = w(t.l, t.op, false) + ' ' + SIGN[t.op] + ' ' + w(t.r, t.op, true);
-      const need = parent && (P[t.op] < P[parent] || (P[t.op] === P[parent] && right && (parent === '-' || parent === '/' || (parent === '*' && t.op === '/'))));
+      const need = parent && (t.op === '&' ? parent !== '&' : P[t.op] < P[parent] || (P[t.op] === P[parent] && right && (parent === '-' || parent === '/' || (parent === '*' && t.op === '/'))));
       return need ? '(' + s + ')' : s;
     })(t, null, false);
   }
 
   // ---------- solver ----------
+  // For every set of numbers it works out each value they can make, and the fewest steps.
+  // A value is kept in up to four forms: with or without a row (2), with or without a sum (1).
+  // Steps: each sum is 1, and so is putting a result in a row. Plain cards in a row are free.
   const LIMIT = 3000;            // answers above this never matter
-  let combMemo = new Map();
-  const fullMemo = new Map();
-  // every value from using ALL these numbers: Map value -> how
-  function comb(nums, ops) {
-    const key = ops + nums.join(',');
-    let m = combMemo.get(key); if (m) return m;
-    m = new Map();
-    if (nums.length === 1) m.set(nums[0], null);
-    else {
-      const n = nums.length, seen = new Set();
-      for (let mask = 1; mask < (1 << (n - 1)); mask++) {
-        const a = [], b = [];
-        for (let i = 0; i < n; i++) (mask >> i & 1 ? a : b).push(nums[i]);
-        const sk = a.join() + '|' + b.join(); if (seen.has(sk)) continue; seen.add(sk);
-        const A = comb(a, ops), B = comb(b, ops);
-        for (const x of A.keys()) for (const y of B.keys()) {
-          const put = (v, op, l, lv, r, rv) => { if (!m.has(v)) m.set(v, [op, l, lv, r, rv]); };
-          put(x + y, '+', a, x, b, y);
-          if (x > y) put(x - y, '-', a, x, b, y); else if (y > x) put(y - x, '-', b, y, a, x);
-          if (ops === 'all') {
-            put(x * y, '*', a, x, b, y);
-            if (x % y === 0) put(x / y, '/', a, x, b, y);
-            if (y % x === 0) put(y / x, '/', b, y, a, x);
-          }
+  const NONE = 255, tables = new Map(), tops = new Map(), lists = new Map();
+  function splits(nums) {
+    const n = nums.length, out = [], seen = new Set();
+    for (let mask = 1; mask < (1 << (n - 1)); mask++) {
+      const a = [], b = []; for (let i = 0; i < n; i++) (mask >> i & 1 ? a : b).push(nums[i]);
+      const k = a.join() + '|' + b.join(); if (!seen.has(k)) { seen.add(k); out.push([a, b]); }
+    }
+    return out;
+  }
+  // Calls put(value, form, steps, op, swapped) for every way to combine two halves. Stops when put returns true.
+  function pairs(A, B, o, put) {
+    const all = o.ops === 'all';
+    for (let i = 0; i < A.k.length; i++) {
+      const x = A.k[i] >> 2, fx = A.k[i] & 3, cx = A.c[i];
+      for (let j = 0; j < B.k.length; j++) {
+        const y = B.k[j] >> 2, f = fx | B.k[j] & 3, c = cx + B.c[j], s = f | 1;
+        if (put(x + y, s, c + 1, '+', false)) return;
+        if (x > y ? put(x - y, s, c + 1, '-', false) : y > x && put(y - x, s, c + 1, '-', true)) return;
+        if (all) {
+          if (put(x * y, s, c + 1, '*', false)) return;
+          if (x % y === 0 && put(x / y, s, c + 1, '/', false)) return;
+          if (y % x === 0 && put(y / x, s, c + 1, '/', true)) return;
+        }
+        if (!o.noJoin) {
+          const w = f & 1; let p = 10; while (p <= y) p *= 10; if (put(x * p + y, f | 2, c + w, '&', false)) return;
+          p = 10; while (p <= x) p *= 10; if (put(y * p + x, f | 2, c + w, '&', true)) return;
         }
       }
     }
-    combMemo.set(key, m); return m;
   }
-  function permutations(a) {
-    const out = [], used = Array(a.length).fill(false), cur = [];
-    (function go() {
-      if (cur.length === a.length) { out.push(cur.slice()); return; }
-      let last = null;
-      for (let i = 0; i < a.length; i++) {
-        if (used[i] || a[i] === last) continue;
-        last = a[i]; used[i] = true; cur.push(a[i]); go(); cur.pop(); used[i] = false;
-      }
-    })();
-    return out;
+  const tag = o => o.ops + (o.noJoin ? 'n' : '');
+  function table(nums, o) {
+    const key = tag(o) + nums.join(','); let t = tables.get(key); if (t) return t;
+    const m = new Map(), cap = nums.length > 3 ? LIMIT * 30 + 30 : 5e8;   // one more card can bring a value down by a factor of 30 at most
+    if (nums.length === 1) m.set(nums[0] * 4, 0);
+    else for (const [a, b] of splits(nums)) pairs(table(a, o), table(b, o), o, (v, f, c) => { if (v <= cap) { const k = v * 4 + f, was = m.get(k); if (was === undefined || c < was) m.set(k, c); } });
+    t = { k: Int32Array.from(m.keys()), c: Uint8Array.from(m.values()) }; tables.set(key, t); return t;
   }
-  function groups(vals, o) {
-    const res = new Map(), n = vals.length;
-    for (const p of permutations(vals)) for (let cut = 0; cut < (1 << (n - 1)); cut++) {
-      const g = [String(p[0])];
-      let joined = false;
-      for (let i = 1; i < n; i++) if (cut >> (i - 1) & 1) g.push(String(p[i])); else { g[g.length - 1] += p[i]; joined = true; }
-      if (g.length > o.maxOps + 1) continue;
-      if (o.noJoin && joined) continue;
-      if (o.needJoin && !joined) continue;
-      if (o.needOp && g.length < 2) continue;
-      const nums = g.map(Number).sort((x, y) => x - y);
-      res.set(nums.join(','), nums);
+  // fewest steps for each answer up to LIMIT, by form
+  function top(nums, o) {
+    const key = tag(o) + nums.join(','); let t = tops.get(key); if (t) return t;
+    t = new Uint8Array((LIMIT + 1) * 4).fill(NONE);
+    if (nums.length === 1) t[nums[0] * 4] = 0;
+    else for (const [a, b] of splits(nums)) pairs(table(a, o), table(b, o), o, (v, f, c) => { if (v <= LIMIT && c < t[v * 4 + f]) t[v * 4 + f] = c; });
+    tops.set(key, t); return t;
+  }
+  const fits = (f, o) => (!o.needJoin || f & 2) && (!o.needOp || f & 1);
+  function full(nums, o) {
+    const key = tag(o) + o.maxOps + (o.needJoin ? 'j' : '') + (o.needOp ? 'o' : '') + nums.join(','); let r = lists.get(key); if (r) return r;
+    const t = top(nums, o); r = [];
+    for (let v = 1; v <= LIMIT; v++) for (let f = 0; f < 4; f++) if (t[v * 4 + f] <= o.maxOps && fits(f, o)) { r.push(v); break; }
+    lists.set(key, r); return r;
+  }
+  // how to make value v in form f with c steps: { n: [numbers] } or { op, l, r }
+  function how(nums, v, f, c, o) {
+    if (nums.length === 1) return { n: [nums[0]] };
+    for (const [a, b] of splits(nums)) {
+      const A = table(a, o), B = table(b, o); let hit = null;
+      for (let i = 0; i < A.k.length && !hit; i++) pairs({ k: [A.k[i]], c: [A.c[i]] }, B, o, (w, g, d, op, swap) => { if (w !== v || g !== f || d !== c) return false; hit = { i, op, swap }; return true; });
+      if (!hit) continue;
+      const x = A.k[hit.i]; let y = -1;
+      for (let j = 0; j < B.k.length && y < 0; j++) pairs({ k: [x], c: [A.c[hit.i]] }, { k: [B.k[j]], c: [B.c[j]] }, o, (w, g, d, op, swap) => { if (w !== v || g !== f || d !== c || op !== hit.op || swap !== hit.swap) return false; y = j; return true; });
+      const p = how(a, x >> 2, x & 3, A.c[hit.i], o), q = how(b, B.k[y] >> 2, B.k[y] & 3, B.c[y], o), [l, r] = hit.swap ? [q, p] : [p, q];
+      return hit.op === '&' && l.n && r.n ? { n: l.n.concat(r.n) } : { op: hit.op, l, r };
     }
-    return [...res.values()];
-  }
-  function full(vals, o) {
-    const key = vals.join(',') + '/' + o.ops + o.maxOps + (o.noJoin ? 'n' : '') + (o.needJoin ? 'j' : '') + (o.needOp ? 'o' : '');
-    let r = fullMemo.get(key); if (r) return r;
-    const gs = groups(vals, o), from = new Int16Array(LIMIT + 1).fill(-1);
-    gs.forEach((g, i) => { for (const v of comb(g, o.ops).keys()) if (v <= LIMIT && from[v] < 0) from[v] = i; });
-    if (combMemo.size > 1500) combMemo = new Map();
-    const values = []; for (let v = 1; v <= LIMIT; v++) if (from[v] >= 0) values.push(v);
-    r = { values, from, gs }; fullMemo.set(key, r); return r;
+    throw new Error('No way to make ' + v);
   }
   function nearest(values, t, under) {
     let lo = 0, hi = values.length;
@@ -168,40 +175,35 @@
     if (a === undefined) return b; if (b === undefined) return a;
     return t - a <= b - t ? a : b;
   }
-  // Best answer for a hand. maxOps limits how many sums it can see (bots); 4 is perfect play.
+  // Best answer for a hand. maxOps limits how many steps it can see (bots); perfect play has no limit.
   function best(cards, targets, suit, mods, maxOps) {
     mods = mods || {};
-    const o = { ops: mods.ops ? 'as' : 'all', noJoin: !!mods.noJoin, needJoin: !!mods.needJoin, needOp: !!mods.needOp, maxOps: maxOps == null ? 4 : maxOps };
+    const o = { ops: mods.ops ? 'as' : 'all', noJoin: !!mods.noJoin, needJoin: !!mods.needJoin, needOp: !!mods.needOp, maxOps: maxOps == null || maxOps >= 4 ? 9 : maxOps };
     const min = mods.minCards || 1, max = Math.min(mods.maxCards || 5, cards.length);
     let win = null;
     for (let mask = 1; mask < (1 << cards.length); mask++) {
       const used = cards.filter((c, i) => mask >> i & 1);
       if (used.length < min || used.length > max) continue;
       const vals = used.map(c => c.v).sort((x, y) => x - y), f = full(vals, o);
-      if (!f.values.length) continue;
+      if (!f.length) continue;
       for (const t of targets) {
-        const v = nearest(f.values, t, mods.under); if (v === undefined) continue;
+        const v = nearest(f, t, mods.under); if (v === undefined) continue;
         const k = rankKey(v, used, targets, suit, mods);
-        if (!win || cmp(k, win.key) < 0) win = { key: k, value: v, used, vals, f };
+        if (!win || cmp(k, win.key) < 0) win = { key: k, value: v, used, vals };
       }
     }
     if (!win) return null;
-    const pool = win.used.slice();
-    const leaf = num => {           // 4110 -> cards 4, 1, 10
-      const s = String(num), ids = [];
-      for (let i = 0; i < s.length; i++) {
-        const v = s[i] === '1' && s[i + 1] === '0' ? (i++, 10) : +s[i];
-        ids.push(pool.splice(pool.findIndex(c => c.v === v), 1)[0].id);
-      }
-      return { n: ids };
+    let tree = null;
+    return {
+      value: win.value, key: win.key, used: win.used,
+      get tree() {                 // worked out only when somebody asks for it
+        if (tree) return tree;
+        const t = top(win.vals, o), pool = win.used.slice(); let f = -1;
+        for (let i = 0; i < 4; i++) if (fits(i, o) && t[win.value * 4 + i] <= o.maxOps && (f < 0 || t[win.value * 4 + i] < t[win.value * 4 + f])) f = i;
+        const ids = x => x.n ? { n: x.n.map(v => pool.splice(pool.findIndex(c => c.v === v), 1)[0].id) } : { op: x.op, l: ids(x.l), r: ids(x.r) };
+        return tree = ids(how(win.vals, win.value, f, t[win.value * 4 + f], o));
+      },
     };
-    const build = (nums, v) => {
-      if (nums.length === 1) return leaf(nums[0]);
-      const [op, l, lv, r, rv] = comb(nums, o.ops).get(v);
-      return { op, l: build(l, lv), r: build(r, rv) };
-    };
-    const tree = build(win.f.gs[win.f.from[win.value]], win.value);
-    return { tree, value: win.value, key: win.key, used: win.used };
   }
 
   return { calc, evaluate, finalCheck, combo, COMBO, distance, rankKey, cmp, text, lastCard, best, SIGN };

@@ -4,24 +4,25 @@ const C = require('./core'), G = require('./engine');
 const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
 const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const ALL = []; for (const [v, k] of G.cfg.values) for (const s of G.cfg.suits) for (let i = 0; i < k; i++) ALL.push({ v, s });
+const ALL = []; for (const [v, k] of G.cfg.small.concat(G.cfg.big)) for (const s of G.cfg.suits) for (let i = 0; i < k; i++) ALL.push({ v, s });
 function unseen(known) {
   const left = ALL.slice();
   for (const c of known) { const i = left.findIndex(x => x.v === c.v && x.s === c.s); if (i >= 0) left.splice(i, 1); }
   return left;
 }
-// How many sums a player can see. A join does the work of two, so without joining they look two further.
-const sums = (g, n) => G.mods(g).noJoin ? n + 2 : n;
+// How many steps a player can see. Plain cards in a row are free; a sum, or a result in a row, is a step.
+// A row does the work of two sums, so without rows they look two further.
+const sums = (g, n) => n + (G.mods(g).noJoin ? 2 : G.mods(g).minCards === 5 ? 1 : 0);   // using all 5 cards takes one more too
 // what a player who sees a join and one sum would make of these cards
 const look = (g, cards) => C.best(cards, g.targets, g.suit, G.mods(g), sums(g, 1));
-const HAND = G.cfg.firstDeal + G.cfg.secondDeal;
+const BIG = G.cfg.dealOrder.filter(x => x === 'big').length, SMALL = G.cfg.dealOrder.length - BIG;
 const worst = [9999, 0, 0, 0];
 // chance of beating one other player, by dealing out possible endings
 function strength(g, p, samples) {
-  const have = G.holding(g, p), pool = unseen(have), need = HAND - have.length; let win = 0; const dist = [];
+  const have = G.holding(g, p), pool = unseen(have), got = have.filter(G.isBig).length, nb = Math.max(0, BIG - got), ns = Math.max(0, SMALL - have.length + got); let win = 0; const dist = [];
   for (let i = 0; i < samples; i++) {
-    const d = shuffled(pool).map((c, j) => ({ ...c, id: 'x' + j }));
-    const mine = p.sub && (g.phase === 'bet2' || g.phase === 'claim') ? p.sub : look(g, have.concat(d.slice(0, need))), theirs = look(g, d.slice(need, need + HAND));
+    const d = shuffled(pool).map((c, j) => ({ ...c, id: 'x' + j })), big = d.filter(G.isBig), small = d.filter(c => !G.isBig(c));
+    const mine = p.sub && (g.phase === 'bet2' || g.phase === 'claim') ? p.sub : look(g, have.concat(big.slice(0, nb), small.slice(0, ns))), theirs = look(g, big.slice(nb, nb + BIG).concat(small.slice(ns, ns + SMALL)));
     const a = mine ? mine.key : worst, b = theirs ? theirs.key : worst, c = C.cmp(a, b);
     win += c < 0 ? 1 : c === 0 ? 0.5 : 0; dist.push(a[0]);
   }

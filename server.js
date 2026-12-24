@@ -64,7 +64,7 @@ function later(room, ms, fn) {
   const stamp = room.stamp;
   room.timers.push(setTimeout(() => { if (room.stamp !== stamp || !rooms[room.code]) return; try { fn(); } catch (e) { console.error(e); } }, Math.max(0, ms)));
 }
-const secondsFor = g => ({ intro: cfg.introSeconds, bet: cfg.turnSeconds, bet2: cfg.turnSeconds, auction: cfg.turnSeconds, callit: cfg.turnSeconds, pass: cfg.passSeconds, market: cfg.marketSeconds, claim: cfg.claimSeconds, solve: G.solveSeconds(g), reveal: REVEAL_SECONDS })[g.phase];
+const secondsFor = g => ({ intro: g.round === 1 ? cfg.firstIntroSeconds : cfg.introSeconds, bet: cfg.turnSeconds, bet2: cfg.turnSeconds, auction: cfg.turnSeconds, callit: cfg.turnSeconds, pass: cfg.passSeconds, market: cfg.marketSeconds, claim: cfg.claimSeconds, solve: G.solveSeconds(g), reveal: REVEAL_SECONDS })[g.phase];
 
 // Call after every change. Starts a new clock only when the game is waiting for something new.
 function tick(room, force) {
