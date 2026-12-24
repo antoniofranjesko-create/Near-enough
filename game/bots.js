@@ -10,8 +10,10 @@ function unseen(known) {
   for (const c of known) { const i = left.findIndex(x => x.v === c.v && x.s === c.s); if (i >= 0) left.splice(i, 1); }
   return left;
 }
+// How many sums a player can see. A join does the work of two, so without joining they look two further.
+const sums = (g, n) => G.mods(g).noJoin ? n + 2 : n;
 // what a player who sees a join and one sum would make of these cards
-const look = (g, cards) => C.best(cards, g.targets, g.suit, G.mods(g), 1);
+const look = (g, cards) => C.best(cards, g.targets, g.suit, G.mods(g), sums(g, 1));
 const HAND = G.cfg.firstDeal + G.cfg.secondDeal;
 const worst = [9999, 0, 0, 0];
 // chance of beating one other player, by dealing out possible endings
@@ -70,9 +72,9 @@ function market(g, p) {            // one small move at a time
 }
 // Bots differ: some only see one sum, some see two. They all miss things.
 function solve(g, p) {
-  const cards = G.holding(g, p); let r = C.best(cards, g.targets, g.suit, G.mods(g), p.sharp ? 2 : 1);
+  const cards = G.holding(g, p); let r = C.best(cards, g.targets, g.suit, G.mods(g), sums(g, p.sharp ? 2 : 1));
   if (r && Math.random() < 0.35) {
-    const blind = cards.filter(c => c !== pick(r.used)), b = C.best(blind, g.targets, g.suit, G.mods(g), 1);
+    const blind = cards.filter(c => c !== pick(r.used)), b = C.best(blind, g.targets, g.suit, G.mods(g), sums(g, 1));
     if (b) r = b;
   }
   if (r) G.submit(g, p, r.tree);

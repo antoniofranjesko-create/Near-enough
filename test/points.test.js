@@ -33,4 +33,13 @@ is(round('underdog', [[1, 3], [2, 3]], { before: [4, 4] }), [9, 7]); // nobody i
 for (let i = 0; i < 300; i++) for (const mode of ['points', 'betting']) for (const k of [2, 4]) {
   const d = G.mysteryDeck(mode, k); assert(d.every(m => !m.only || m.only === mode)); assert(!d[0].later && !d[1].later); assert(k > 2 || !d.some(m => m.id === 'callit')); n++;
 }
+// computer players must cope with every rule: typical miss across 200 answers
+{
+  const B = require('../game/bots');
+  for (const m of G.cfg.mystery.filter(m => m.only !== 'betting' && !m.mods.step)) {
+    const d = [];
+    for (let i = 0; i < 50; i++) { const g = G.newGame([1, 2, 3, 4].map(n => ({ id: 'p' + n, name: 'P' + n, bot: true })), { mode: 'points', mystery: Array(6).fill(m.id) }); G.afterIntro(g); if (g.lateDue) G.dealLate(g); for (const p of g.players) { B.solve(g, p); d.push(p.sub ? p.sub.key[0] : 999); } }
+    d.sort((a, b) => a - b); n++; assert(d[100] <= 40, 'bots typically miss by ' + d[100] + ' in ' + m.name);
+  }
+}
 console.log('points: ' + n + ' checks passed; ' + G.mysteryDeck('points', 4).length + ' mystery cards in points mode, ' + G.mysteryDeck('betting', 4).length + ' in betting');
