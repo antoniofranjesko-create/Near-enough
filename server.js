@@ -46,7 +46,7 @@ function view(room, seat) {
     dealer: g.players[g.dealer].id, bid: g.bid, lateDue: !!g.lateDue, ready: room.ready.has(seat.id),
     players: g.players.map(p => { const s = room.seats.find(x => x.id === p.id); return { id: p.id, name: p.name, bot: p.bot, chips: G.score(g, p), folded: p.folded, put: p.put, paid: p.paid, sat: p.sat, last: p.last, backed: p.backed || null, passedBid: !!p.passedBid, online: p.bot || !!(s && s.socket) }; }),
     hand: me.hand.map(mine), handSize: cfg.firstDeal + cfg.secondDeal, got: me.got || null, folded: me.folded, solver: G.solvers(g).includes(me),
-    sub: me.sub && { text: me.sub.text, value: me.sub.value, distance: me.sub.key[0], cards: me.sub.used.length }, done: me.done,
+    sub: me.sub && { text: me.sub.text, value: me.sub.value, distance: me.sub.key[0], cards: me.sub.used.length, auto: !!me.sub.auto }, done: me.done,
     options: (g.phase === 'bet' || g.phase === 'bet2') && g.turn === me.id ? G.betOptions(g, me) : [], raiseMax: (g.phase === 'bet' || g.phase === 'bet2') && g.turn === me.id ? G.raiseMax(g, me) : 0,
     bidMax: g.phase === 'auction' ? G.bidMax(g) : null, passed: !!me.passId,
     result: showing ? g.result : null, champions: g.champions || null, boosted: !showing && G.boosted(g, me), over: g.phase === 'over',
@@ -130,7 +130,7 @@ const runs = new Map(), RUN_IDLE_MS = 24 * 3600000;
 const MODES = ['daily', 'run', 'climb'], modeOf = d => MODES.includes(d.mode) ? d.mode : 'run', boardOf = run => run.mode === 'daily' ? run.seed : run.mode;
 function newRun(mode, token, name, seed) { return { mode, token, name, seed: seed || (mode === 'daily' ? 'daily:' + S.today() : mode + ':' + crypto.randomBytes(9).toString('hex')), i: 0, life: S.R.start, cleared: 0, ms: 0, log: [], rows: [], phase: null, sub: null, socket: null, timer: null, used: Date.now() }; }
 function runNext(run) {
-  run.i++; run.sub = null; run.result = null; run.p = S.puzzle(run.seed, run.i);
+  run.i++; run.sub = run.draft = null; run.result = null; run.p = S.puzzle(run.seed, run.i);
   if (run.p.card.id === 'plain') runSolve(run); else { run.phase = 'intro'; run.deadline = null; }   // read the new rule before the clock starts
 }
 function runSolve(run) {
@@ -139,6 +139,7 @@ function runSolve(run) {
 }
 function runScore(run) {
   if (run.phase !== 'solve') return; clearTimeout(run.timer);
+  if (!run.sub && run.draft) { const r = S.check(run.p, run.draft); if (!r.err) run.sub = { ...r.sub, auto: true }; }   // never submitted: their nearest number counts
   const g = S.points(run.seed, run.i, run.sub), before = run.life, ms = Math.min(run.total, Math.max(500, Math.round((Date.now() - run.began) * SPEED)));
   run.life = S.after(before, g.total); run.ms += ms; if (run.life > 0) run.cleared = run.i;
   run.log.push({ t: run.sub && run.sub.tree, ms });
@@ -209,6 +210,7 @@ io.on('connection', socket => {
   });
   function runAct(d) {
     if (d.type === 'submit' && run.phase === 'solve') { if (d.tree === null) run.sub = null; else { const r = S.check(run.p, d.tree); if (r.err) return fail(r.err); run.sub = r.sub; } }
+    else if (d.type === 'draft') { if (run.phase === 'solve') run.draft = d.tree || null; return; }
     else if (d.type === 'done' && run.phase === 'solve') { if (run.sub) runScore(run); }
     else if (d.type === 'ready' && run.phase === 'intro') runSolve(run);
     else if (d.type === 'ready' && run.phase === 'reveal') { if (run.last) run.phase = 'over'; else runNext(run); }
@@ -263,6 +265,7 @@ io.on('connection', socket => {
       case 'back': err = G.back(g, p, d.id || null); break;
       case 'pass': err = G.choosePass(g, p, d.id); break;
       case 'submit': err = G.submit(g, p, d.tree); break;
+      case 'draft': G.setDraft(g, p, d.tree); return;   // private, and nothing changes for anyone
       case 'done': G.setDone(g, p, d.on); maybeAllDone(room); break;
       default: return;
     }

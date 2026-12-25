@@ -249,7 +249,7 @@ const solvers = g => mods(g).auction && g.bid ? [byId(g, g.bid.by)] : live(g);
 const solveSeconds = g => mods(g).solveSeconds || cfg.solveSeconds;
 function startSolve(g) {
   g.phase = 'solve'; g.solveStart = Date.now(); g.lateDue = !!mods(g).late;
-  for (const p of g.players) { p.sub = null; p.done = false; }
+  for (const p of g.players) { p.sub = p.draft = null; p.done = false; }
 }
 function dealLate(g) {
   if (!g.lateDue) return; g.lateDue = false;
@@ -265,10 +265,13 @@ function submit(g, p, tree) {
   g.rec.submissions.push({ player: p.name, bot: p.bot, answer: p.sub.text, value: e.value, distance: p.sub.key[0], cards: e.used.length, seconds: Math.round((Date.now() - g.solveStart) / 100) / 10 });
   return null;
 }
+// The nearest number on a player's screen. It only counts if time runs out and they never submitted.
+function setDraft(g, p, tree) { if (g.phase === 'solve' && solvers(g).includes(p)) p.draft = tree || null; }
 function setDone(g, p, on) { if (g.phase === 'solve' && solvers(g).includes(p) && !g.lateDue) p.done = !!on; }
 function endSolve(g) {
   if (g.phase !== 'solve') return;
   if (g.lateDue) dealLate(g);
+  for (const p of solvers(g)) if (!p.sub && p.draft && !submit(g, p, p.draft)) p.sub.auto = true;
   if (mods(g).secondBet && !g.secondDone) { g.secondDone = true; say(g, 'Answers are locked. One more round of betting.'); startBetting(g, 'bet2'); }
   else if (mods(g).claim) { g.phase = 'claim'; say(g, 'Answers are locked. Who thinks they’re ' + (mods(g).claim.top > 1 ? 'in the top ' + mods(g).claim.top : 'closest') + '?'); }
   else reveal(g);
@@ -304,7 +307,7 @@ function sidePots(g, good) {
   return pots;
 }
 const showRow = (g, p) => p.sub
-  ? { id: p.id, hand: holding(g, p), text: p.sub.text, value: p.sub.value, used: p.sub.used, distance: p.sub.key[0], cards: p.sub.used.length, combo: C.combo(p.sub.used), suited: -p.sub.key[3] }
+  ? { id: p.id, hand: holding(g, p), text: p.sub.text, value: p.sub.value, auto: !!p.sub.auto, used: p.sub.used, distance: p.sub.key[0], cards: p.sub.used.length, combo: C.combo(p.sub.used), suited: -p.sub.key[3] }
   : { id: p.id, none: true, hand: holding(g, p) };
 const sayRow = (g, r, more) => say(g, byId(g, r.id).name + (r.none ? ' has no answer.' : ': ' + r.text + (r.text === String(r.value) ? '' : ' = ' + r.value) + ', ' + (r.distance ? r.distance + ' away' : 'exact') + '. ' + r.cards + (r.cards === 1 ? ' card' : ' cards') + (r.combo ? ', ' + C.COMBO[r.combo].toLowerCase() : '') + '.') + (more || ''), { k: 'show', hand: r.hand, used: r.none ? [] : r.used.map(c => c.id) });
 
@@ -423,4 +426,4 @@ function timeUp(g) {
   else if (g.phase === 'claim') reveal(g);
 }
 
-module.exports = { newGame, scaled, boosted, pointsFor, cardList, isBig, score, claim, mysteryDeck, order, say, choose, raiseMax, byId, live, holding, solvers, mods, betOptions, bidMax, solveSeconds, afterIntro, bet, bid, back, choosePass, submit, setDone, dealLate, endSolve, next, timeUp, cfg };
+module.exports = { newGame, setDraft, scaled, boosted, pointsFor, cardList, isBig, score, claim, mysteryDeck, order, say, choose, raiseMax, byId, live, holding, solvers, mods, betOptions, bidMax, solveSeconds, afterIntro, bet, bid, back, choosePass, submit, setDone, dealLate, endSolve, next, timeUp, cfg };

@@ -254,7 +254,7 @@ let toastT; function toast(m) { const t = $('toast'), k = screen === 'game' && $
 const act = (type, d) => socket.emit('act', Object.assign({ type }, d));
 
 // ---------- connection ----------
-socket.on('connect', () => { $('off').hidden = true; const c = store.get('ne_room'), m = store.get('ne_alone'); if (c) socket.emit('rejoin', { code: c, token }); else { remember(); if (m) socket.emit('alone', { mode: m, name: store.get('ne_name') || '', token, resume: true, saved: savedRun(m) }); } });
+socket.on('connect', () => { drafted = ''; $('off').hidden = true; const c = store.get('ne_room'), m = store.get('ne_alone'); if (c) socket.emit('rejoin', { code: c, token }); else { remember(); if (m) socket.emit('alone', { mode: m, name: store.get('ne_name') || '', token, resume: true, saved: savedRun(m) }); } });
 socket.on('disconnect', () => { if (screen !== 'home') $('off').hidden = false; });
 socket.on('oops', toast);
 socket.on('rejoinFail', () => { const was = screen; goHome(); if (was !== 'home') toast('That game has closed.'); });
@@ -365,7 +365,23 @@ function deckHtml() {
 }
 // Only touch the page where something changed, so a tap is never lost to someone else's move.
 function put(id, html) { const n = $(id); if (n && n._html !== html) { n._html = html; n.innerHTML = html; } if (n) n.hidden = !html; }
-function renderDeck() { put('deck', deckHtml()); if (st.solo && st.phase === 'solve') put('stage', stageHtml()); }   // alone, the points change with every tap
+function renderDeck() { put('deck', deckHtml()); if (st.phase === 'solve') { put('stage', stageHtml()); sendDraft(); } else drafted = touched = ''; }   // the points, or what counts if time runs out, change with every tap
+// If time runs out before anything is submitted, the nearest number on the table counts (the one worth most, alone).
+// Nothing counts until a card has been tapped. The server is told on every change, so it doesn't depend on the last second.
+let drafted = '', touched = '';
+function nearest() {
+  if (!st || st.phase !== 'solve' || !st.solver || st.sub) return null; const key = keyOf(st), m = st.mystery.mods;
+  if (ws.sel != null || ws.hist.length) touched = key; if (touched !== key) return null;
+  let top = null;
+  for (const t of ws.tiles) {
+    const e = Core.evaluate(t.tree, cards(), m); if (Core.finalCheck(e, m, st.targets)) continue; const k = Core.rankKey(e.value, e.used, st.targets, st.suit, m);
+    if (st.solo) k.unshift(-Core.soloPoints(st.rules, { distance: k[0], cards: e.used.length, bonus: e.used.some(c => c.id === st.bonus) }, st.handSize, 0).worth);
+    if (!top || Core.cmp(k, top.k) < 0) top = { t, k };
+  }
+  return top && top.t;
+}
+const counts = () => { const t = nearest(); return t ? `If time runs out, your nearest number counts: <b>${t.value}</b>.` : ''; };
+function sendDraft() { if (st.phase !== 'solve' || st.sub) return; const t = nearest(), k = keyOf(st) + (t ? JSON.stringify(t.tree) : ''); if (k === drafted || !t && touched !== keyOf(st)) return; drafted = k; act('draft', { tree: t ? t.tree : null }); }
 
 // ---------- stage ----------
 const who = id => { const p = st.players.find(p => p.id === id); return p ? (p.id === st.you ? 'You' : esc(p.name)) : '?'; };
@@ -455,7 +471,7 @@ function stageHtml() {
       return st.passed ? '<h2>Card chosen</h2><p>Waiting for the others.</p>' : `<h2>Pass a card right</h2><p>Pick one below.</p><button class="btn go" data-do="pass" ${pickId ? '' : 'disabled'}>Pass this card</button>`;
     case 'solve':
       if (!st.solver) return `<h2>${st.bid ? who(st.bid.by) + (st.bid.by === st.you ? ' are' : ' is') + ' solving' : 'Everyone else is solving'}</h2><p>${st.bid ? 'Bid: ' + (st.bid.value ? 'within ' + st.bid.value : 'exact') + '.' : out}</p>`;
-      return `${st.bid ? `<p>You bid ${st.bid.value ? 'within ' + st.bid.value : 'exact'}.</p>` : ''}${st.lateDue ? '<p>Your last card comes with 30 seconds left.</p>' : ''}${st.sub ? `<p>Your answer: <b>${esc(st.sub.text)}${st.sub.text === String(st.sub.value) ? '' : ' = ' + st.sub.value}</b>, ${away(st.sub.distance)} You can still change it.</p>`.replace(' away You', ' away. You') : '<p>Get as close as you can, then submit.</p>'}${st.solverCount > 1 && st.doneCount ? `<p class="small">${st.doneCount} of ${st.solverCount} finished</p>` : ''}`;
+      return `${st.bid ? `<p>You bid ${st.bid.value ? 'within ' + st.bid.value : 'exact'}.</p>` : ''}${st.lateDue ? '<p>Your last card comes with 30 seconds left.</p>' : ''}${st.sub ? `<p>Your answer: <b>${esc(st.sub.text)}${st.sub.text === String(st.sub.value) ? '' : ' = ' + st.sub.value}</b>, ${away(st.sub.distance)} You can still change it.</p>`.replace(' away You', ' away. You') : `<p>${counts() || 'Get as close as you can, then submit.'}</p>`}${st.solverCount > 1 && st.doneCount ? `<p class="small">${st.doneCount} of ${st.solverCount} finished</p>` : ''}`;
     case 'reveal': return revealHtml();
     case 'over': {
       const o = st.players.slice().sort((a, b) => b.chips - a.chips), w = st.champions;
@@ -481,7 +497,7 @@ function revealHtml() {
     h += `<div class="line anim" style="height:${56 + top * 22}px" aria-hidden="true"><div class="mid"></div><div class="ticks"></div>${tags.map((t, i) => `<span class="mark" style="left:${t.pos}%;--from:${t.side < 0 ? 0 : 100}%;bottom:${22 + t.up * 22}px;z-index:${9 - t.up};animation-delay:${(tags.length - 1 - i) * .25}s">${who(t.x.id)}</span>`).join('')}${rows.filter(x => !shown.includes(x)).map(x => `<i class="dot" style="left:${50 + (x.value < near(x.value) ? -1 : 1) * Math.sqrt(x.distance / Math.max(max, 12)) * 38}%"></i>`).join('')}</div>`;
   }
   const more = r.rows.length > 6;   // big tables: one line each, tap for the cards
-  h += `<ol class="res ${more ? 'table' : ''}">` + r.rows.map(x => { const full = (x.none ? `<div class="a"><span>${who(x.id)}</span><span>${points && x.points ? signed(x.points) : 'No answer'}</span></div><div class="b">${handHtml(x.hand, [])}</div>` : `<div class="a"><span>${points ? `<span class="place">${x.place}</span>` : ''}${who(x.id)}</span>${points ? `<span class="gain">${signed(x.points)}</span>` : `<span>${r.wins[x.id] ? 'Wins ' + r.wins[x.id] : away(x.distance)}</span>`}</div><div class="b">${points || r.wins[x.id] ? `<b>${away(x.distance)}</b>` : ''}<b>${esc(x.text)}${x.text === String(x.value) ? '' : ' = ' + x.value}</b><span>${handHtml(x.hand, x.used.map(c => c.id))}</span><span>${[plural(x.cards, 'card'), Core.COMBO[x.combo], x.suited ? x.suited + ' in ' + SUIT[st.suit] : ''].filter(Boolean).join(' · ')}</span></div>`) + (points && x.parts.length && (x.parts.length > 1 || x.parts[0][0] !== 'Place') ? `<div class="b"><span>${x.parts.map(p => p[0] + ' ' + signed(p[1])).join(', ')}</span></div>` : ''), cls = r.winners.includes(x.id) && !r.auctionFail ? 'win' : '', fold = more && !r.winners.includes(x.id) && x.id !== st.you, k = full.indexOf('</div>') + 6;
+  h += `<ol class="res ${more ? 'table' : ''}">` + r.rows.map(x => { const full = (x.none ? `<div class="a"><span>${who(x.id)}</span><span>${points && x.points ? signed(x.points) : 'No answer'}</span></div><div class="b">${handHtml(x.hand, [])}</div>` : `<div class="a"><span>${points ? `<span class="place">${x.place}</span>` : ''}${who(x.id)}</span>${points ? `<span class="gain">${signed(x.points)}</span>` : `<span>${r.wins[x.id] ? 'Wins ' + r.wins[x.id] : away(x.distance)}</span>`}</div><div class="b">${points || r.wins[x.id] ? `<b>${away(x.distance)}</b>` : ''}${x.auto ? `<span>${x.id === st.you ? 'You didn’t submit, so your nearest number counted' : 'Not submitted, nearest number counted'}</span>` : ''}<b>${esc(x.text)}${x.text === String(x.value) ? '' : ' = ' + x.value}</b><span>${handHtml(x.hand, x.used.map(c => c.id))}</span><span>${[plural(x.cards, 'card'), Core.COMBO[x.combo], x.suited ? x.suited + ' in ' + SUIT[st.suit] : ''].filter(Boolean).join(' · ')}</span></div>`) + (points && x.parts.length && (x.parts.length > 1 || x.parts[0][0] !== 'Place') ? `<div class="b"><span>${x.parts.map(p => p[0] + ' ' + signed(p[1])).join(', ')}</span></div>` : ''), cls = r.winners.includes(x.id) && !r.auctionFail ? 'win' : '', fold = more && !r.winners.includes(x.id) && x.id !== st.you, k = full.indexOf('</div>') + 6;
     return `<li class="${cls}">` + (fold ? `<details><summary>${full.slice(0, k).replace('<div class="a">', '<span class="a">').replace(/<\/div>$/, '</span>')}</summary>${full.slice(k)}</details>` : full) + '</li>'; }).join('') + '</ol>';
   if (r.notes.length) h += '<ul class="notes">' + r.notes.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>';
   if (st.hand.length + (st.shared ? 1 : 0) === st.handSize) { if (!best) askBest(); h += `<p id="best" class="small">${bestText()}</p>`; }
@@ -710,9 +726,9 @@ function soloTry() {
   let now = null, bad = '';
   if (t) { const e = Core.evaluate(t.tree, cards(), st.mystery.mods); bad = Core.finalCheck(e, st.mystery.mods, st.targets) || ''; if (!bad) now = { value: t.value, distance: Core.distance(t.value, st.targets), cards: e.used.length, bonus: e.used.some(c => c.id === st.bonus), text: Core.text(t.tree, cards()) }; }
   const sub = st.sub, a = sub && val(sub), b = now && val(now), same = sub && now && now.text === sub.text, d = a && b ? b.worth - a.worth : 0, p = same || !b ? a : b, parts = p ? why(p, same || !now ? sub : now) : [];
-  if (!sub && !now) return '<p>Get as close as you can, with as few cards as you can.</p>' + legend(st.mode);
+  if (!sub && !now) return '<p>Get as close as you can, with as few cards as you can.</p>' + (counts() ? `<p>${counts()}</p>` : '') + legend(st.mode);
   return `<div class="tries">${sub ? box('Submitted', sub, a, away(sub.distance), 'sub') : ''}${now && !same ? box('This one', now, b, !sub ? away(now.distance) : d > 0 ? plural(d, 'point') + ' better' : d < 0 ? plural(-d, 'point') + ' worse' : 'Same points', !sub ? '' : d > 0 ? 'up' : d < 0 ? 'down' : '') : ''}</div>
-    <p class="small">${parts.length > 1 ? parts.join(', ') : same || !now ? 'Lock in ' + sub.value + ', or keep looking for more points.' : '&nbsp;'}</p>${legend(st.mode)}`;
+    <p class="small">${!sub ? (parts.length > 1 ? parts.join(', ') + '. ' : '') + counts() : parts.length > 1 ? parts.join(', ') : same || !now ? 'Lock in ' + sub.value + ', or keep looking for more points.' : '&nbsp;'}</p>${legend(st.mode)}`;
 }
 function soloStage() {
   const s = st, r = s.result;
@@ -720,7 +736,7 @@ function soloStage() {
   if (s.phase === 'over') return soloOver();
   const u = r.sub, line = (t, n, c = '') => `<li class="${c}"><span>${t}</span><b>${signed0(n)}</b></li>`, up = s.mode === 'climb' && !s.last && s.nextLevel > s.level;
   return `<h2>${!u ? 'No answer' : u.distance ? u.distance + ' away' : 'Exact!'}</h2>
-    ${u ? `<p style="font-size:19px"><b>${esc(u.text)}${u.text === String(u.value) ? '' : ' = ' + u.value}</b></p><p>${handHtml(s.hand, u.used)}</p>` : `<p>${handHtml(s.hand, [])}</p>`}
+    ${u ? `<p style="font-size:19px"><b>${esc(u.text)}${u.text === String(u.value) ? '' : ' = ' + u.value}</b></p>${u.auto ? '<p>You didn’t submit, so your nearest number counted.</p>' : ''}<p>${handHtml(s.hand, u.used)}</p>` : `<p>${handHtml(s.hand, [])}</p>`}
     <ul class="sums">${line(!u ? 'No answer' : u.distance ? u.distance + ' away' : 'Exact', r.hit)}${r.spare ? line(plural(s.handSize - u.cards, 'card') + ' left out', r.spare) : ''}${r.bonus ? line('Bonus card', r.bonus) : ''}${r.price ? line('Cost to play', -r.price) : ''}${line(`Points: ${r.before} → ${r.after}`, r.total, 'sum')}</ul>
     ${s.life <= 0 ? '<p><b>You’re out of points.</b></p>' : up ? `<p><b>Level ${s.nextLevel} next.</b> Each puzzle costs ${s.nextPrice} points there.</p>` : ''}
     <p class="small">${u && r.worth >= r.best.points ? 'Nobody could have scored more with those cards.' : `Most you could get: <b>${esc(r.best.text)}${r.best.text === String(r.best.value) ? '' : ' = ' + r.best.value}</b>, ${signed0(r.best.points)} points`}</p>${legend(s.mode)}`;
@@ -767,7 +783,7 @@ const HELP = () => { const src = st && !st.solo ? st : room || {}, n = src.playe
   return `<h2>How to play</h2>
 <button class="btn tape" style="width:100%;margin-bottom:12px" data-do="tut">Quick tutorial</button>
 <p>Everyone gets the same target and 5 cards: 2 big (10, 20 or 30) and 3 small (1 to 5). Get as close as you can in 90 seconds.</p>
-<h3>Making an answer</h3><button class="btn" style="width:100%;margin:4px 0 8px" data-do="watch">Watch how it works</button><ul><li>Use as many of your 5 cards as you like, each once.</li><li>Put cards in a row to make a bigger number: 4, 1 and 1 make 411. Tap one, then the next.</li><li>Tap a sign in between to use + − × ÷. Every step must be a whole number, 1 or more.</li><li>Results can go in a row too. Make 3 × 4 = 12, then tap 5 to get 125. It’s written (3 × 4) & 5.</li><li>To leave a yellow number and start another, tap it once first.</li></ul>
+<h3>Making an answer</h3><button class="btn" style="width:100%;margin:4px 0 8px" data-do="watch">Watch how it works</button><ul><li>Use as many of your 5 cards as you like, each once.</li><li>Put cards in a row to make a bigger number: 4, 1 and 1 make 411. Tap one, then the next.</li><li>Tap a sign in between to use + − × ÷. Every step must be a whole number, 1 or more.</li><li>If time runs out before you submit, your nearest number counts.</li><li>Results can go in a row too. Make 3 × 4 = 12, then tap 5 to get 125. It’s written (3 × 4) & 5.</li><li>To leave a yellow number and start another, tap it once first.</li></ul>
 <h3>What wins</h3><p>Go down the list only if players are level.</p>${RANKS()}
 <h3>Mystery cards</h3><p>Each round opens with a card that changes one rule. Tap it at the top of the screen to read it again.</p>
 ${mode === 'points' ? P + B : B + P}

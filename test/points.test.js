@@ -35,6 +35,14 @@ is(round('pickpocket', [[1, 3], null], { before: [3, 1] }), [7, 0]);
 is(round('underdog', [[1, 3], [2, 3], [3, 3], [4, 3]], { before: [9, 4, 4, 6] }), [14, 10, 6, 6]);   // bottom half of 4
 is(round('underdog', [[1, 3], [2, 3], [3, 3]], { before: [4, 0, 9] }), [8, 4, 9]);                 // only last place of 3
 is(round('underdog', [[1, 3], [2, 3]], { before: [4, 4] }), [7, 4]); // nobody is last when all are level
+// a number that was never submitted counts when time runs out, but never replaces a submitted one or breaks the round's rule
+for (const mode of ['points', 'betting']) {
+  const g = G.newGame(['a', 'b', 'c', 'd'].map(id => ({ id, name: id })), { mode, mystery: Array(6).fill('max3') }); if (mode === 'points') G.afterIntro(g); else for (let i = 0; i < 60 && g.phase !== 'solve'; i++) G.timeUp(g);
+  for (const p of g.players) p.folded = false; if (g.phase !== 'solve') { g.phase = 'solve'; for (const p of g.players) while (p.hand.length < 5) G.dealLate(g) || p.hand.push({ ...p.hand[0], id: 900 + p.hand.length + p.id.charCodeAt(0) * 10 }); }
+  const [a, b, c, d] = g.players, one = p => ({ n: [p.hand[0].id] }), all = p => ({ n: p.hand.slice(0, 5).map(x => x.id) });
+  G.setDraft(g, a, one(a)); G.setDraft(g, b, one(b)); assert(!G.submit(g, b, { n: [b.hand[1].id] })); G.setDraft(g, c, all(c)); G.endSolve(g);
+  assert(a.sub.auto && a.sub.value === a.hand[0].v); assert(!b.sub.auto && b.sub.value === b.hand[1].v); assert(!c.sub && !d.sub); n += 4;
+}
 // the big deck is doubled when it would run out, and nobody's cards ever repeat
 for (const [k, want] of [[2, 64], [8, 64], [9, 80], [12, 80]]) { assert.equal(G.cardList(k).length, want); n++; }
 for (const m of G.cfg.mystery) for (const k of [2, 4, 12]) { assert(!/[{}]|undefined|NaN/.test(G.scaled(m, k).rule), m.id); n++; }
