@@ -154,16 +154,17 @@ function runView(run) {
   const p = run.p, hidden = run.phase === 'intro', c = p.card;
   return {
     version: VERSION, solo: true, mode: run.mode, key: run.seed + '/' + run.i, seed: run.seed, round: run.i, rounds: run.mode === 'daily' ? S.R.dailyPuzzles : 0, phase: run.phase, last: !!run.last,
-    you: 'me', players: [{ id: 'me', name: run.name, chips: run.life, online: true }], order: ['me'], life: run.life, start: S.R.start, cleared: run.cleared, ms: run.ms, rules: S.R, level: S.level(run.seed, run.i), price: S.price(run.seed, run.i), nextPrice: S.price(run.seed, run.i + 1), nextLevel: S.level(run.seed, run.i + 1), stopped: !!run.stopped,
+    you: 'me', players: [{ id: 'me', name: run.name, chips: run.life, online: true }], order: ['me'], life: run.life, start: S.R.start, cleared: run.cleared, ms: run.ms, rules: S.R, bonus: hidden ? null : p.bonus, level: S.level(run.seed, run.i), price: S.price(run.seed, run.i), nextPrice: S.price(run.seed, run.i + 1), nextLevel: S.level(run.seed, run.i + 1), stopped: !!run.stopped,
     mystery: { id: c.id, name: c.name, rule: c.rule, mods: c.mods }, targets: hidden ? null : p.targets, suit: hidden ? null : p.suit, hand: hidden ? [] : p.hand, handSize: S.HAND, shared: null,
     left: run.phase === 'solve' ? Math.max(0, run.deadline - Date.now()) : null, total: run.phase === 'solve' ? run.total : null, solver: true, done: false, ready: false, feedAt: 0, feed: [],
-    sub: run.sub && { text: run.sub.text, value: run.sub.value, distance: run.sub.distance, cards: run.sub.cards, joins: run.sub.joins }, result: run.result, rows: run.phase === 'over' ? run.rows : null,
+    sub: run.sub && { text: run.sub.text, value: run.sub.value, distance: run.sub.distance, cards: run.sub.cards, bonus: run.sub.bonus }, result: run.result, rows: run.phase === 'over' ? run.rows : null,
     log: run.phase === 'reveal' || run.phase === 'over' ? run.log : null, next: S.untilTomorrow(),
   };
 }
 function sendRun(run) { run.used = Date.now(); if (run.socket) run.socket.emit('state', runView(run)); }
 // A run the server has forgotten (it restarts when nobody plays) comes back from the answers kept on the player's device.
 function rebuild(mode, token, name, d) {
+  if (d.v !== 3) return null;   // from before the scoring changed
   const seed = String(d.seed || ''); if (mode === 'daily' ? !/^daily:\d{4}-\d\d-\d\d$/.test(seed) || seed !== 'daily:' + S.today() : !new RegExp('^' + mode + ':[0-9a-f]{18}$').test(seed)) return null;
   const r = S.replay(seed, d.log); if (!r) return null;
   const run = newRun(mode, token, name, seed); Object.assign(run, { i: r.rows.length, life: r.life, cleared: r.cleared, ms: r.ms, last: r.over, log: r.rows.map(x => ({ t: x.sub && x.sub.tree, ms: x.ms })) });

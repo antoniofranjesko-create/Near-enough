@@ -25,14 +25,13 @@ module.exports = {
   // Playing alone. You start with some points, and every puzzle takes some away or gives some back.
   solo: {
     start: 30, dailyPuzzles: 5,
-    exact: 15, near: [5, 4, 3, 2, 1],      // exact, then 1, 2, 3, 4 and 5 away. Further: lose 1 per 1 away
-    maxLoss: 20,                           // the most one puzzle can take, and what no answer costs
-    spareExact: 3, spareNear: 1,           // for each card left out: on an exact hit, and within 5
-    mathsOnly: 5,                          // an exact hit with + - x / and no cards in a row
-    twists: ['max3', 'exact4', 'all5', 'mix', 'slide', 'maths', 'under', 'two'], // mystery cards on puzzles 3, 5, 7...
-    priceEvery: 2,                         // solo run: the price to play is 1, and goes up by 1 every 2 puzzles
+    exact: 25, near: [15, 10, 7, 4, 2],    // exact, then 1, 2, 3, 4 and 5 away. Further: lose 1 per 1 away
+    maxLoss: 25,                           // the most one puzzle can take, and what no answer costs
+    spare: 3, bonus: 5,                    // within 5: for each card left out, and for using the marked card in a Bonus card round
+    twists: ['max3', 'exact4', 'all5', 'mix', 'slide', 'maths', 'under', 'two', 'bonus'], // mystery cards on puzzles 3, 5, 7...
+    priceEvery: 1,                         // solo run: the price to play is 1, and goes up by 1 every puzzle
     // Climb: 10 levels. steps: how many steps the easiest exact answer takes. gap: how far off the best 1-step answer is, at least.
-    perLevel: 3, levelPrice: 2,            // the price to play is 2 x the level
+    perLevel: 3, levelPrice: 3,            // the price to play is 3 x the level
     levels: [
       { steps: [1], seconds: 90 }, { steps: [1, 2], seconds: 90 }, { steps: [1, 2], seconds: 90, twist: true }, { steps: [2], seconds: 80 }, { steps: [2], seconds: 80, twist: true },
       { steps: [2, 3], gap: 2, seconds: 70 }, { steps: [3], gap: 2, seconds: 70, twist: true }, { steps: [3], gap: 3, seconds: 60 }, { steps: [3, 4], gap: 3, seconds: 60, twist: true }, { steps: [4], gap: 4, seconds: 45, twist: true },
@@ -61,6 +60,8 @@ module.exports = {
     { id: 'second', only: 'betting', name: 'Second bet', blind: 2, rule: 'Bet again after solving, before anyone shows.', mods: { secondBet: true } },
     { id: 'callit', only: 'betting', minPlayers: 3, name: 'Call it', blind: 1, rule: 'After betting, put 1 chip on another player to win.', mods: { callIt: true } },
     { id: 'quick', name: 'Quick', blind: 1, rule: 'Only 30 seconds to solve.', mods: { solveSeconds: 30 } },
+    // only when playing alone
+    { id: 'bonus', only: 'solo', name: 'Bonus card', blind: 1, rule: 'Use the card with the star for 5 extra points.', mods: { bonus: true } },
     { id: 'double', only: 'points', name: 'Double points', blind: 1, rule: 'Everything you score this round counts twice.', mods: { times: 2 } },
     { id: 'bullseye', only: 'points', name: 'Bullseye', blind: 1, rule: 'Hit the target exactly and score 3 extra points, win or lose.', mods: { exactBonus: 3 } },
     { id: 'allin', only: 'points', name: 'All or nothing', blind: 1, rule: 'Only the closest player scores. They get 8 points.', mods: { onlyFirst: 8 } },

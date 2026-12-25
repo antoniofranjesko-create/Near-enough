@@ -3,7 +3,7 @@
 // player's own device puts their score back the next time they visit.
 'use strict';
 const S = require('./solo');
-const URL_ = process.env.UPSTASH_REDIS_REST_URL, KEY = process.env.UPSTASH_REDIS_REST_TOKEN, KEEP_DAYS = 60;
+const URL_ = process.env.UPSTASH_REDIS_REST_URL, KEY = process.env.UPSTASH_REDIS_REST_TOKEN, KEEP_DAYS = 60, KEYS = 'ne3:';   // a new number starts fresh boards, for when the scoring changes
 const lasting = !!(URL_ && KEY), boards = new Map();   // name -> { rows: Map(token -> record), loaded }
 async function db(...cmd) {
   const r = await fetch(URL_, { method: 'POST', headers: { Authorization: 'Bearer ' + KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd), signal: AbortSignal.timeout(6000) });
@@ -16,7 +16,7 @@ async function load(name) {
   let b = boards.get(name); if (!b) { b = { rows: new Map(), loaded: !lasting, wait: null, tried: 0 }; boards.set(name, b); }
   if (!b.loaded && !b.wait && Date.now() - b.tried > 15000) {
     b.tried = Date.now();
-    b.wait = db('HGETALL', 'ne:' + name).then(flat => {
+    b.wait = db('HGETALL', KEYS + name).then(flat => {
       for (let i = 0; i < flat.length; i += 2) { let r; try { r = JSON.parse(flat[i + 1]); } catch (e) { continue; } const mine = b.rows.get(flat[i]); if (!mine || daily(name) || better(name, r, mine)) b.rows.set(flat[i], r); }
       b.loaded = true;
     }).catch(e => console.error(e.message)).finally(() => { b.wait = null; });
@@ -29,7 +29,7 @@ async function add(name, token, rec) {
   const b = await load(name), old = b.rows.get(token);
   if (old && (daily(name) || !better(name, rec, old))) return old;
   b.rows.set(token, rec);
-  if (lasting) db('HSET', 'ne:' + name, token, JSON.stringify(rec)).then(() => daily(name) && db('EXPIRE', 'ne:' + name, KEEP_DAYS * 86400)).catch(e => console.error(e.message));
+  if (lasting) db('HSET', KEYS + name, token, JSON.stringify(rec)).then(() => daily(name) && db('EXPIRE', KEYS + name, KEEP_DAYS * 86400)).catch(e => console.error(e.message));
   for (const k of boards.keys()) if (daily(k) && k < 'daily:' + S.today(Date.now() - 3 * 86400000)) boards.delete(k);
   return rec;
 }

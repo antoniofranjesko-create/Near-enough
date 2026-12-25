@@ -37,6 +37,6 @@ for (let i = 0; i < games; i++) {
   }
   assert.equal(g.records.length, 6); assert(g.champions.length); assert.equal(g.carry, 0);
 }
-assert.equal(Object.keys(seen).length, G.cfg.mystery.length);
+assert.equal(Object.keys(seen).length, G.cfg.mystery.filter(m => m.only !== 'solo').length);
 console.log('games: ' + games + ' finished, ' + rounds + ' rounds, all ' + G.cfg.mystery.length + ' mystery cards seen, chips always add up');
 console.log('  bots fold ' + Math.round(100 * folds / ins) + '% of hands; ' + Math.round(100 * foldWins / rounds) + '% of rounds end by folding', acts, decided);

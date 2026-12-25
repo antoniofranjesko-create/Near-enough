@@ -38,6 +38,7 @@ function puzzle(seed, i) {
     const big = shuffle(pack(cfg.big), d), small = shuffle(pack(cfg.small), d), hand = cfg.dealOrder.map(k => (k === 'big' ? big : small).pop()).sort((a, b) => (b.v >= 10) - (a.v >= 10));
     const max = m.targetMax || cfg.targetMax, targets = []; while (targets.length < (m.targets || 1)) { const t = cfg.targetMin + d(max - cfg.targetMin + 1); if (!targets.includes(t)) targets.push(t); }
     p = { i, hand: hand.map((c, j) => ({ id: 'p' + i + 'c' + j, v: c.v, s: c.s })), targets, suit: cfg.suits[d(4)], card };
+    p.bonus = m.bonus ? p.hand[d(p.hand.length)].id : null;
     const b = C.best(p.hand, targets, p.suit, m); if (!b || b.key[0] !== 0 || b.used.length < 3) continue;
     if (!want) break;
     const k = stepsFor(p, m); if (want.includes(k)) { spare = p; const easy = L.gap && C.best(p.hand, targets, p.suit, m, 1); if (!easy || easy.key[0] >= L.gap) break; }
@@ -48,21 +49,19 @@ function puzzle(seed, i) {
 // Check an answer. Returns { err } or { sub }.
 function check(p, tree) {
   const m = p.card.mods, e = C.evaluate(tree, p.hand, m), err = C.finalCheck(e, m, p.targets); if (err) return { err };
-  return { sub: { tree, text: C.text(tree, p.hand), value: e.value, used: e.used.map(c => c.id), cards: e.used.length, joins: e.joins, distance: C.distance(e.value, p.targets) } };
+  return { sub: { tree, text: C.text(tree, p.hand), value: e.value, used: e.used.map(c => c.id), cards: e.used.length, bonus: e.used.some(c => c.id === p.bonus), distance: C.distance(e.value, p.targets) } };
 }
 const points = (seed, i, sub) => C.soloPoints(R, sub, HAND, price(seed, i));
-// The answer worth the most points: tries every set of cards, with and without cards in a row.
+// The answer worth the most points: tries every set of cards.
 const tops = new WeakMap();
 function best(p) {
   if (tops.has(p)) return tops.get(p);
   const m = p.card.mods; let top = null;
   for (let b = 1; b < 1 << HAND; b++) {
     const h = p.hand.filter((_, j) => b >> j & 1), n = h.length; if (n < (m.minCards || 1) || n > (m.maxCards || HAND)) continue;
-    for (const noJoin of m.noJoin ? [true] : m.needJoin ? [false] : [true, false]) {
-      const x = C.best(h, p.targets, p.suit, { ...m, minCards: n, maxCards: n, noJoin }); if (!x) continue;
-      const a = { distance: x.key[0], cards: n, joins: noJoin ? 0 : 1 }; if (!noJoin && a.distance === 0) a.joins = C.evaluate(x.tree, h, m).joins;
-      const w = C.soloPoints(R, a, HAND, 0).worth; if (!top || w > top.points) top = { points: w, x, a };
-    }
+    const x = C.best(h, p.targets, p.suit, { ...m, minCards: n, maxCards: n }); if (!x) continue;
+    const a = { distance: x.key[0], cards: n, bonus: h.some(c => c.id === p.bonus) }, w = C.soloPoints(R, a, HAND, 0).worth;
+    if (!top || w > top.points || w === top.points && a.distance < top.a.distance) top = { points: w, x, a };
   }
   const out = { points: top.points, text: C.text(top.x.tree, p.hand), value: top.x.value, distance: top.a.distance, cards: top.a.cards }; tops.set(p, out); return out;
 }
