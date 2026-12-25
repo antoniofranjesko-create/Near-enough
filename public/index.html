@@ -98,7 +98,7 @@ h1,h2,p{margin:0}
 .feed .win{font-weight:700}
 .feed .round{margin:8px 0 0;border-radius:6px}
 /* the mystery card that opens each round */
-#pop{background:none;padding:14px;width:min(94vw,400px);overflow:visible;text-align:center}
+#pop{background:none;padding:14px;width:min(94vw,400px);overflow:visible;max-height:100dvh;text-align:center}
 #pop::backdrop{background:#2B1C52e6}
 .mc{background:#fff;border-radius:18px;border:6px solid var(--tape);padding:16px 18px 20px;transform:rotate(-1.5deg);animation:flip .5s cubic-bezier(.2,.9,.3,1.1)}
 .mc .top{font-weight:600;color:var(--soft)}
@@ -107,7 +107,7 @@ h1,h2,p{margin:0}
 .mc p{font-size:19px;font-weight:500;margin:0}
 .mc .more{margin-top:12px;padding-top:10px;border-top:2px dashed var(--line);font-size:16px;font-weight:600}
 #pop .btn{width:100%;margin-top:18px;min-height:54px;font-size:18px;border-color:#fff}
-/* quick tutorial: three cards before the first mystery card */
+/* quick tutorial: a moving demo and three cards before the first mystery card */
 .mc.tut{transform:none;animation:none;text-align:left;padding:14px 16px 16px;max-height:calc(100dvh - 116px);overflow:auto}
 .tut .top{font-size:15px;display:flex;justify-content:space-between;align-items:center;margin:-6px 0 0;min-height:40px}
 .tut h2{font-size:36px;margin:0 0 6px}
@@ -123,6 +123,20 @@ h1,h2,p{margin:0}
 .tut .pts{margin:10px 0}
 .tut ol{margin:0 0 10px;padding-left:22px;font-size:17px}.tut li{padding:2px 0}
 .tut .em{min-height:96px}
+.vid{position:relative;background:#DDE3EB;border-radius:10px;padding:8px;overflow:hidden}
+.vid .you{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--tape);border-radius:8px;padding:4px 12px;margin-bottom:8px;min-height:50px;font-weight:600;font-size:15px}
+.vid .you b{font:700 36px/1 var(--num);margin-left:7px;vertical-align:-5px}.vid .you .sum{font:700 26px/1 var(--num)}
+.vid .tiles{flex-wrap:nowrap}.vid .tile{min-width:0;flex:0 1 calc((100% - 28px)/5)}.vid .tile.made{flex:none;min-width:72px}
+.vid .tile.made.pop{animation:made .4s ease-out}@keyframes made{0%{transform:scale(.7)}60%{transform:scale(1.12)}}
+.vid.bad .tiles{animation:nope .4s}@keyframes nope{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+.vid .ops{grid-template-columns:repeat(4,1fr);margin-top:7px}.vid .send{color:var(--ink);margin-top:7px;min-height:40px;border-radius:9px;border:2px solid var(--ink);background:var(--tape);display:grid;place-items:center;font-weight:700;width:100%;font-size:16px}.vid .send.off{opacity:.45}.vid .send.sent{background:var(--ink);color:#fff}
+.vid .dot1{position:absolute;left:0;top:0;width:32px;height:32px;margin:-16px 0 0 -16px;opacity:0;border-radius:50%;background:#14213d73;border:3px solid #fff;box-shadow:0 0 0 2px var(--ink);transition:transform .5s cubic-bezier(.4,0,.2,1)}
+.vid .dot1.on{opacity:1}.vid .dot1.tap::after{content:'';position:absolute;inset:-3px;border-radius:50%;border:4px solid var(--ink);animation:ring .45s ease-out both}@keyframes ring{to{transform:scale(1.9);opacity:0}}
+.mc.tut .cap{min-height:46px;margin:9px 0 6px;font-weight:700;display:flex;align-items:center}
+.parts{display:flex;gap:6px}.parts button{flex:1;border:0;background:none;padding:8px 0;min-height:30px}.parts i{display:block;height:7px;border-radius:4px;background:var(--line);overflow:hidden}.parts i::after{content:'';display:block;height:100%;width:var(--w,0%);background:var(--ink);transition:width .4s linear}
+.vidc{display:flex;justify-content:space-between;align-items:center;gap:10px}#pop .vidc .btn{width:auto;min-width:130px;min-height:44px;padding:6px 16px;margin:0;font-size:16px;border-color:var(--ink)}.vidc .link{white-space:nowrap}
+.tut dl{margin:0}.tut dt{font-weight:700;margin-top:10px}.tut dd{margin:1px 0 0;line-height:1.35}
+@media (max-height:700px){.vid .you{min-height:42px;padding:2px 12px;margin-bottom:6px}.vid .tile{height:56px!important}.vid .tiles{min-height:56px!important}.vid .ops button{min-height:38px!important}.vid .send{min-height:34px}.mc.tut .cap{margin:6px 0 2px}}
 @media (max-height:700px){.mc.tut h2{font-size:31px}.tut p,.tut ol{font-size:16px}.tut .goal b{font-size:42px}.tut .tile{height:62px}.tut .tiles{min-height:62px}.tut .try .ops button{min-height:44px}#pop .tut+.btn{margin-top:12px}}
 @keyframes hint{50%{outline-color:transparent}}
 @keyframes flip{from{transform:rotate(-1.5deg) rotateY(90deg) scale(.9)}}
@@ -538,9 +552,76 @@ const tutDone = {}, tutSeen = m => !!(tutDone[m] || store.get('ne_tut_' + m));
 let tut = null;
 function openTut(live) {
   const mode = st && !st.solo ? st.mode : room ? room.mode : 'points', other = mode === 'points' ? 'betting' : 'points';
-  tut = { live, mode, at: 0, step: 0, first: 0, pages: live && tutSeen(other) ? ['win'] : ['make', 'win', 'mystery'] };
+  vid = null; tut = { live, mode, at: 0, step: 0, first: 0, pages: live && tutSeen(other) ? ['win'] : ['watch', 'make', 'win', 'mystery'] };
   const d = $('pop'); if (live) d.dataset.live = 1; else delete d.dataset.live;
-  d.setAttribute('aria-label', 'Quick tutorial'); if ($('dlg').open) $('dlg').close(); drawTut(); if (!d.open) d.showModal(); $('tutgo').focus();
+  d.setAttribute('aria-label', 'Quick tutorial'); if ($('dlg').open) $('dlg').close(); drawTut(); if (!d.open) d.showModal(); $('tutgo').focus(); vidRun();
+}
+// The demo plays like a short video, but it is drawn with the real cards and sums, so it can't show something the game won't do.
+// A step is [what gets tapped, caption]. 'new' lays the hand out again.
+const DEMOHAND = [{ v: 10, s: 'D' }, { v: 20, s: 'S' }, { v: 3, s: 'H' }, { v: 4, s: 'C' }, { v: 5, s: 'H' }];
+const DEMO = [
+  { t: 'Put cards in a row', say: 'Tap two cards to put them in a row.', steps: [['4'], ['3', '4 then 3 makes 43.'], ['new', 'Big cards go in a row too.'], ['20'], ['5', '20 then 5 makes 205.']],
+    read: 'Tap two cards to make a bigger number. 4 then 3 makes 43. 20 then 5 makes 205.' },
+  { t: 'Use + − × ÷', say: 'Tap a card, then a sign, then another card.', steps: [['3'], ['×'], ['4', '3 × 4 = 12. Two cards become one new number.'], ['new', 'Every answer must be a whole number, 1 or more.'], ['20'], ['÷'], ['3', '20 ÷ 3 isn’t a whole number, so it doesn’t work.'], ['5', '20 ÷ 5 = 4 works.']],
+    read: 'Tap a card, a sign, then another card. 3 × 4 = 12, and the two cards become one new number. Every answer must be a whole number, 1 or more, so 20 ÷ 3 doesn’t work but 20 ÷ 5 = 4 does.' },
+  { t: 'Build on your number', say: 'Make 12 first: 3 × 4.', steps: [['3'], ['×'], ['4', 'Your new number works like any card.'], ['5', 'Put a 5 next to it: 12 then 5 makes 125.'], ['+', 'Or do more maths with it.'], ['20', '125 + 20 = 145.']],
+    read: 'A new number works like any card. Make 3 × 4 = 12, then tap 5 to get 125. Or keep doing maths: 125 + 20 = 145.' },
+  { t: 'Combine two numbers', goal: 235, say: 'The target is 235. Start with 10 × 20.', steps: [['10'], ['×'], ['20', 'That’s 200.'], ['200', 'Tap 200 once to put it down.'], ['3'], ['5', 'Now make 35: 3 then 5.'], ['+', 'Bring them together.'], ['200', '35 + 200 = 235. Exact!'], ['send', 'Tap Submit. You don’t have to use every card.']],
+    read: 'For a target of 235, make 10 × 20 = 200 and tap it once to put it down. Make 35 from 3 then 5. Then 35 + 200 = 235. Tap Submit. You don’t have to use every card.' },
+];
+const keep = t => t.replace(/ ([+−×÷=]) (?=\d)/g, '\u00A0$1\u00A0');   // a sum never breaks across lines
+function demoAt(ch, n) {
+  const fresh = () => DEMOHAND.map((c, i) => ({ tree: { n: [i] }, ids: [i], value: c.v })), d = { tiles: fresh(), sel: null, op: null, say: DEMO[ch].say, bad: false, sent: false, made: null };
+  for (const [k, say] of DEMO[ch].steps.slice(0, n)) {
+    if (say) d.say = say; d.bad = false; d.made = null;
+    if (k === 'new') { d.tiles = fresh(); d.sel = d.op = null; } else if (k === 'send') d.sent = true; else if ('+−×÷'.includes(k)) d.op = k;
+    else {
+      const b = d.tiles.find(t => String(t.value) === k), a = d.sel;
+      if (!a) d.sel = b; else if (a === b) d.sel = d.op = null;
+      else {
+        const op = d.op ? { '+': '+', '−': '-', '×': '*', '÷': '/' }[d.op] : '&', x = Core.calc(op, a.value, b.value); if (x.err) { d.bad = true; continue; }
+        const m = { tree: op === '&' && a.tree.n && b.tree.n ? { n: a.ids.concat(b.ids) } : { op, l: a.tree, r: b.tree }, ids: a.ids.concat(b.ids), value: x.v, how: d.op ? `${a.value} ${d.op} ${b.value} = ${x.v}` : null };
+        d.tiles = d.tiles.filter(t => t !== b).map(t => t === a ? m : t); d.sel = d.made = m; d.op = null;
+      }
+    }
+  }
+  return d;
+}
+const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+let vid = null, vidTimer = 0;
+function tutWatch() {
+  if (!vid) vid = { ch: 0, n: 0, on: !calm(), read: false };
+  const foot = `<button class="link" data-do="vidread">${vid.read ? 'Watch instead' : 'Read instead'}</button>`;
+  if (vid.read) return `<h2>Making a number</h2><dl>${DEMO.map(c => `<dt>${c.t}</dt><dd>${keep(c.read)}</dd>`).join('')}</dl><div class="vidc" style="margin-top:8px">${foot}</div>`;
+  return `<h2 id="vidt"></h2><div class="vid" id="vid" role="img" aria-label="Moving demo of tapping cards. Read instead has the same steps in words."><div inert id="vidin"></div><span class="dot1" id="vdot"></span></div>
+<p class="cap" id="vidcap"></p><div class="parts">${DEMO.map((c, i) => `<button data-do="vidpart" data-ch="${i}" aria-label="Part ${i + 1}: ${c.t}"><i></i></button>`).join('')}</div><div class="vidc"><button class="btn" id="vidplay" data-do="vidplay"></button>${foot}</div>`;
+}
+const vidEnd = () => vid.ch === DEMO.length - 1 && vid.n === DEMO[vid.ch].steps.length;
+function vidPaint() {
+  const c = DEMO[vid.ch], d = demoAt(vid.ch, vid.n), t = d.sel;
+  const sum = !t ? '' : d.op ? `${t.value} ${d.op}` : t.how ? t.how : t.value;
+  $('vidt').textContent = c.t; $('vidcap').textContent = keep(d.say); $('vid').classList.toggle('bad', d.bad);
+  $('vidin').innerHTML = `<div class="you">${c.goal ? `<span>Target<b>${c.goal}</b></span>` : '<span>You have</span>'}<span class="sum">${esc(String(sum))}</span></div><div class="tiles">${d.tiles.map(x => { const on = x === t ? ' sel' : '';
+    return x.ids.length === 1 ? `<div class="tile${on}" data-k="${x.value}"><span class="${DEMOHAND[x.ids[0]].s}">${x.value}</span><span class="s ${DEMOHAND[x.ids[0]].s}">${GLYPH[DEMOHAND[x.ids[0]].s]}</span></div>`
+      : `<div class="tile made${on}${x === d.made ? ' pop' : ''}" data-k="${x.value}"><span>${x.value}</span><span class="mini">${x.ids.map(i => `<span class="${DEMOHAND[i].s}">${DEMOHAND[i].v}${GLYPH[DEMOHAND[i].s]}</span>`).join(' ')}</span></div>`; }).join('')}</div>
+<div class="ops">${['+', '−', '×', '÷'].map(o => `<button tabindex="-1" data-k="${o}" class="${d.op === o ? 'on' : ''}">${o}</button>`).join('')}</div><div class="send ${d.sent ? 'sent' : t && !d.op ? '' : 'off'}" data-k="send">${d.sent ? 'Submitted' : 'Submit' + (t && !d.op ? ' ' + t.value : '')}</div>`;
+  document.querySelectorAll('.parts i').forEach((x, i) => x.style.setProperty('--w', (i < vid.ch ? 100 : i > vid.ch ? 0 : 100 * vid.n / c.steps.length) + '%'));
+  $('vidplay').textContent = vidEnd() ? 'Watch again' : calm() ? 'Next step' : vid.on ? 'Pause' : 'Play';
+}
+function vidPoint(k, tap) {
+  const box = $('vid'), dot = $('vdot'), to = [...box.querySelectorAll('[data-k]')].find(x => x.dataset.k === k); dot.classList.remove('tap'); if (!to) return; dot.classList.add('on');
+  const a = box.getBoundingClientRect(), b = to.getBoundingClientRect(), z = a.width / box.offsetWidth || 1; dot.style.transform = `translate(${(b.left - a.left + b.width / 2) / z}px,${(b.top - a.top + b.height * (k === 'send' ? .5 : .96)) / z}px)`;
+  if (tap) { void dot.offsetWidth; dot.classList.add('tap'); }
+}
+const vidLive = () => tut && tut.pages[tut.at] === 'watch' && $('vid') && $('pop').open;
+function vidStep() {                       // one tap, or on to the next part
+  const c = DEMO[vid.ch]; if (vid.n === c.steps.length) { if (vidEnd()) return; vid.ch++; vid.n = 0; return vidPaint(); }
+  const k = c.steps[vid.n][0]; vidPoint(k, true); vid.n++; vidPaint();
+}
+function vidRun() {
+  clearTimeout(vidTimer); if (!vidLive()) return; if (!vid.on || vidEnd()) { vid.on = vid.on && !vidEnd(); return vidPaint(); }
+  const c = DEMO[vid.ch], said = vid.n ? c.steps[vid.n - 1][1] : c.say, next = c.steps[vid.n], read = said ? 700 + said.length * 38 : 350;   // long enough to read the caption
+  vidTimer = setTimeout(() => { if (!vidLive()) return; if (!next || next[0] === 'new') { vidStep(); return vidRun(); } vidPoint(next[0]); vidTimer = setTimeout(() => { if (!vidLive()) return; vidStep(); vidRun(); }, 620); }, read);
 }
 const TUTCARDS = [{ v: 5, s: 'C' }, { v: 3, s: 'D' }, { v: 5, s: 'H' }];
 function tutMake() {
@@ -559,10 +640,11 @@ function tutWin() {
   return `<h2>Closest scores most</h2>${ptsRow(pts, n)}<p>Most points after ${rounds} rounds wins. The last round counts double.</p>${level}`;
 }
 const tutMystery = () => `<h2>A new rule each round</h2><div class="em" aria-hidden="true">?</div><p>Each round opens with a mystery card that changes one rule.</p><p>The rule stays at the top of the screen. Tap it to read it again.</p>`;
-function firstTry(then) { openTut(false); tut.pages = ['make']; tut.then = then; drawTut(); }
+function firstTry(then) { openTut(false); tut.pages = ['watch', 'make']; tut.then = then; drawTut(); }
 function drawTut() {
   const t = tut, page = t.pages[t.at], end = t.at === t.pages.length - 1;
-  $('pop').innerHTML = `<div class="mc tut"><div class="top"><span>Quick tutorial${t.pages.length > 1 ? `: ${t.at + 1} of ${t.pages.length}` : ''}</span>${end && !t.then ? '' : '<button class="link" data-do="tutskip">Skip</button>'}</div>${page === 'make' ? tutMake() : page === 'win' ? tutWin() : tutMystery()}</div><button class="btn go" id="tutgo" data-do="tutnext">${!end ? 'Next' : t.live ? 'Show the first mystery card' : t.then ? 'Next' : 'Done'}</button>`;
+  $('pop').innerHTML = `<div class="mc tut"><div class="top"><span>Quick tutorial${t.pages.length > 1 ? `: ${t.at + 1} of ${t.pages.length}` : ''}</span>${end && !t.then ? '' : '<button class="link" data-do="tutskip">Skip</button>'}</div>${page === 'watch' ? tutWatch() : page === 'make' ? tutMake() : page === 'win' ? tutWin() : tutMystery()}</div><button class="btn go" id="tutgo" data-do="tutnext">${page === 'watch' && !end ? 'Next: try it yourself' : !end ? 'Next' : t.live ? 'Show the first mystery card' : t.then ? 'Next' : 'Done'}</button>`;
+  clearTimeout(vidTimer); if (page === 'watch' && !vid.read) { vidPaint(); if ($('pop').open) vidRun(); }
 }
 function tapTut(k) {
   if (!tut || tut.pages[tut.at] !== 'make') return; const s = tut.step;
@@ -570,7 +652,7 @@ function tapTut(k) {
   tut.step++; const box = $('pop').querySelector('.mc').scrollTop; drawTut(); $('pop').querySelector('.mc').scrollTop = box; ($('pop').querySelector('.hint') || $('tutgo')).focus({ preventScroll: true });
 }
 function endTut() {
-  const t = tut; tut = null; if (!t) return; if (t.then) { store.set('ne_tut_make', 1); $('pop').close(); return t.then(); } tutDone[t.mode] = 1; store.set('ne_tut_' + t.mode, 1);
+  const t = tut; tut = null; clearTimeout(vidTimer); if (!t) return; if (t.then) { store.set('ne_tut_make', 1); $('pop').close(); return t.then(); } tutDone[t.mode] = 1; store.set('ne_tut_' + t.mode, 1);
   if (t.live && st && st.phase === 'intro' && !st.ready) popCard(true); else $('pop').close();
 }
 $('pop').addEventListener('cancel', e => { if (tut) { e.preventDefault(); endTut(); } });
@@ -685,7 +767,7 @@ const HELP = () => { const src = st && !st.solo ? st : room || {}, n = src.playe
   return `<h2>How to play</h2>
 <button class="btn tape" style="width:100%;margin-bottom:12px" data-do="tut">Quick tutorial</button>
 <p>Everyone gets the same target and 5 cards: 2 big (10, 20 or 30) and 3 small (1 to 5). Get as close as you can in 90 seconds.</p>
-<h3>Making an answer</h3><ul><li>Use as many of your 5 cards as you like, each once.</li><li>Put cards in a row to make a bigger number: 4, 1 and 1 make 411. Tap one, then the next.</li><li>Tap a sign in between to use + − × ÷. Every step must be a whole number, 1 or more.</li><li>Results can go in a row too. Make 3 × 4 = 12, then tap 5 to get 125. It’s written (3 × 4) & 5.</li><li>To leave a yellow number and start another, tap it once first.</li></ul>
+<h3>Making an answer</h3><button class="btn" style="width:100%;margin:4px 0 8px" data-do="watch">Watch how it works</button><ul><li>Use as many of your 5 cards as you like, each once.</li><li>Put cards in a row to make a bigger number: 4, 1 and 1 make 411. Tap one, then the next.</li><li>Tap a sign in between to use + − × ÷. Every step must be a whole number, 1 or more.</li><li>Results can go in a row too. Make 3 × 4 = 12, then tap 5 to get 125. It’s written (3 × 4) & 5.</li><li>To leave a yellow number and start another, tap it once first.</li></ul>
 <h3>What wins</h3><p>Go down the list only if players are level.</p>${RANKS()}
 <h3>Mystery cards</h3><p>Each round opens with a card that changes one rule. Tap it at the top of the screen to read it again.</p>
 ${mode === 'points' ? P + B : B + P}
@@ -714,7 +796,10 @@ const DO = {
   leave() { if ($('dlg').open) $('dlg').close(); socket.emit('leave'); },
   async share(b) { const url = b.dataset.link; try { if (navigator.share) await navigator.share({ title: 'Near Enough', text: 'Join my table', url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } } catch (e) { if (e.name !== 'AbortError') toast(url); } },
   bot() { socket.emit('addBot'); }, start() { socket.emit('start'); }, again() { socket.emit('again'); },
-  tut() { openTut(false); }, tutskip: endTut, tutnext() { if (tut.at === tut.pages.length - 1) return endTut(); tut.at++; drawTut(); $('tutgo').focus(); },
+  tut() { openTut(false); }, watch() { openTut(false); tut.pages = ['watch']; drawTut(); },
+  vidplay() { if (vidEnd()) { vid.ch = vid.n = 0; vid.on = !calm(); vidPaint(); } else if (calm()) vidStep(); else vid.on = !vid.on; vidPaint(); vidRun(); },
+  vidpart(b) { $('vdot').classList.remove('on'); vid.ch = +b.dataset.ch; vid.n = 0; vid.on = !calm(); vidPaint(); vidRun(); }, vidread() { vid.read = !vid.read; vid.on = !calm() && !vid.read; drawTut(); $('pop').querySelector('[data-do=vidread]').focus({ preventScroll: true }); },
+  tutskip: endTut, tutnext() { if (tut.at === tut.pages.length - 1) return endTut(); tut.at++; drawTut(); $('tutgo').focus(); },
   ready() { act('ready'); }, myst() { popCard(false); }, popclose() { $('pop').close(); }, popready() { $('pop').close(); act('ready'); }, undo, clear: clearAll,
   submit() { const t = ws.tiles[ws.sel]; if (t) act('submit', { tree: t.tree }); },
   done() { act('done', { on: !st.done }); },
