@@ -35,11 +35,14 @@ async function add(name, token, rec) {
 }
 const get = async (name, token) => (await load(name)).rows.get(token) || null;
 // What anyone may see: names and results, never tokens.
+// better: how many percent of the other players this one is ahead of (level players are not beaten), or null when alone.
+const listed = (name, r) => name === 'climb' ? r.cleared > 0 : daily(name) || r.score > 0;
 async function view(name, token, top = 20) {
-  const b = await load(name), all = [...b.rows.entries()].sort((x, y) => S.rank(name)(x[1], y[1])), rows = []; let place = 0, mine = null;
-  all.forEach(([t, r], i) => { if (!i || S.rank(name)(all[i - 1][1], r) !== 0) place = i + 1; const row = { place, name: r.name, score: r.score, cleared: r.cleared, ms: r.ms, you: t === token }; if (row.you) mine = row; if (i < top) rows.push(row); });
+  const b = await load(name), by = S.rank(name), all = [...b.rows.entries()].sort((x, y) => by(x[1], y[1])), rows = [], own = b.rows.get(token); let place = 0, mine = null;
+  all.forEach(([t, r], i) => { if (!i || by(all[i - 1][1], r) !== 0) place = i + 1; if (!listed(name, r)) return; const row = { place, name: r.name, score: r.score, cleared: r.cleared, ms: r.ms, you: t === token }; if (row.you) mine = row; if (i < top) rows.push(row); });
   if (mine && !rows.includes(mine)) rows.push(mine);
-  return { rows, total: all.length, lasting };
+  const better = mine && all.length > 1 ? Math.floor(100 * all.filter(([, r]) => by(own, r) < 0).length / (all.length - 1)) : null;
+  return { rows, total: all.length, better, lasting };
 }
 // For /version: can scores be saved right now?
 async function status() { if (!lasting) return 'no database'; try { await db('PING'); return 'saved'; } catch (e) { return 'database not reachable'; } }

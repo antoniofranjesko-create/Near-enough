@@ -154,6 +154,7 @@ h1,h2,p{margin:0}
 .tile.star{position:relative;outline:4px solid var(--ink);outline-offset:-4px}.tile.star::after{content:'\2605\FE0E';position:absolute;bottom:5px;right:5px;font-size:18px;line-height:1}
 .steps.many{gap:3px}.seg.four .btn{padding:8px 2px;font-size:14.5px}
 .score.life{align-items:stretch}.score b.low{color:var(--H)}
+.stand{display:flex;align-items:center;gap:14px;background:var(--tape);border-radius:10px;padding:10px 14px;margin:10px 0;font-weight:600;line-height:1.3}.stand b{font:700 50px/1 var(--num)}
 .score-list,.sums,.tally,.board{list-style:none;margin:0;padding:0}
 .score-list li{display:flex;gap:12px;align-items:baseline;padding:5px 0}.score-list b{flex:none;width:38px;font:700 26px/1 var(--num);text-align:right}.score-list+p{margin-top:8px}.score-list+p+p{margin-top:8px}
 .sums{background:#fff;border-radius:10px;padding:4px 14px}.sums li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;font-weight:600}.sums b{font:700 24px/1 var(--num)}.sums .sum{border-top:2px solid var(--ink)}
@@ -756,23 +757,32 @@ function soloStage() {
 }
 function soloOver() {
   const s = st, m = s.mode, out = s.life <= 0;
+  if (standFor !== s.seed) { standFor = s.seed; stand = null; boardTab = m; askBoard(); }   // how this compares with everyone else
   const head = { daily: out ? 'Out on puzzle ' + s.round : plural(s.life, 'point'), run: out ? 'Out of points' : plural(s.life, 'point'), climb: 'Level ' + s.level }[m];
   const sub = { daily: (out ? 'You ran out of points.' : 'You finished all 5.') + ' New puzzles in ' + inHours(s.next) + '.', run: out ? `You cleared ${plural(s.cleared, 'puzzle')}, but running out means no score. Next time, stop while you’re ahead.` : `You stopped after ${plural(s.cleared, 'puzzle')}.`, climb: `You cleared ${plural(s.cleared, 'puzzle')}.` }[m];
-  return `<h2 style="font-size:44px">${head}</h2><p>${sub}</p>
+  return `<h2 style="font-size:44px">${head}</h2><p>${sub}</p>${stand ? standing(stand, m) : ''}
     <ol class="tally">${s.rows.slice(-10).map(x => `<li><span>${x.i}</span><span><b>${x.targets.join(' or ')}</b>${x.card ? ' · ' + esc(x.card) : ''}<br>${x.text ? esc(x.text) + ', ' + away(x.distance) : 'No answer'}</span><b>${signed0(x.total)}</b></li>`).join('')}</ol>
     <div class="acts"><button class="btn go" data-do="boards" data-tab="${m}">Leaderboard</button>${m === 'daily' ? '' : `<button class="btn tape" data-do="again1" data-solo="${m}">Play again</button>`}<button class="btn" data-do="home">Home</button></div>`;
 }
 // ---------- leaderboards ----------
 let board = null, boardTab = 'daily';
 function askBoard() { socket.emit('board', { which: boardTab, token }); }
-socket.on('board', b => { if (b.which === boardTab) { board = b; if (screen === 'board') render(); } });
+socket.on('board', b => { if (b.which !== boardTab) return; board = b; if (screen === 'board') render(); else if (screen === 'game' && st && st.solo && st.phase === 'over' && b.which === st.mode) { stand = b; put('stage', stageHtml()); } });
+// How this player compares with everyone who has played, in words.
+function standing(b, k) {
+  if (!b || !b.rows.some(r => r.you)) return '';
+  const all = b.total === 1 ? 'You’re the first' + ({ daily: ' to finish today.', yesterday: ' and only one who finished.' }[k] || ' to play.') : null, how = { daily: 'beaten today', yesterday: 'beaten yesterday', run: 'beaten by your best run', climb: 'beaten by your best climb' }[k];
+  if (all) return `<p class="stand"><span>${all}</span></p>`;
+  return `<p class="stand"><b>${b.better}%</b><span>of other players ${how}.<br>Place ${b.rows.find(r => r.you).place} of ${b.total}.</span></p>`;
+}
+let stand = null, standFor = '';
 function boardScreen() {
   const b = board, k = boardTab, none = { daily: 'Nobody has finished today’s puzzles yet.', yesterday: 'Nobody finished yesterday’s puzzles.', run: 'No solo runs yet.', climb: 'Nobody has climbed yet.' }[k];
   const about = { daily: 'Points after 5 puzzles.', yesterday: 'Points after 5 puzzles.', run: 'Everyone’s best score.', climb: 'Puzzles cleared, on everyone’s best climb.' }[k], per = 3;
   const extra = r => k === 'climb' ? 'Level ' + Math.min(10, 1 + Math.floor(r.cleared / per)) : k === 'run' ? plural(r.cleared, 'puzzle') : r.score <= 0 ? 'Out on ' + (r.cleared + 1) : mmss(r.ms);
   return `<header class="hero slim"><h1>Leaderboard</h1><div class="ticks"></div></header><main class="sheet"><div class="seg four" role="group" aria-label="Which leaderboard">${[['daily', 'Today'], ['yesterday', 'Yesterday'], ['run', 'Solo run'], ['climb', 'Climb']].map(([x, t]) => `<button class="btn ${k === x ? 'on' : ''}" data-tab="${x}" aria-pressed="${k === x}">${t}</button>`).join('')}</div>
     <p class="small">${about} If players are level, the quicker one is ahead.${b && k === 'daily' ? ' New puzzles in ' + inHours(b.next) + '.' : ''}</p>
-    ${!b ? '<p>Loading…</p>' : !b.rows.length ? `<p>${none}</p>` : `<ol class="board">${b.rows.map((r, i) => `${i && r.you && i === b.rows.length - 1 && r.place > b.rows[i - 1].place + 1 && b.total > i + 1 ? '<li class="gap" aria-hidden="true">…</li>' : ''}<li class="${r.you ? 'you' : ''}"><span class="place">${r.place}</span><span class="who">${esc(r.name)}${r.you ? ' (you)' : ''}</span><span class="t">${extra(r)}</span><b>${k === 'climb' ? r.cleared : r.score}</b></li>`).join('')}</ol><p class="small">${plural(b.total, 'player')}</p>`}
+    ${standing(b, k)}${!b ? '<p>Loading…</p>' : !b.rows.length ? `<p>${none}</p>` : `<ol class="board">${b.rows.map((r, i) => `${i && r.you && i === b.rows.length - 1 && r.place > b.rows[i - 1].place + 1 && b.total > i + 1 ? '<li class="gap" aria-hidden="true">…</li>' : ''}<li class="${r.you ? 'you' : ''}"><span class="place">${r.place}</span><span class="who">${esc(r.name)}${r.you ? ' (you)' : ''}</span><span class="t">${extra(r)}</span><b>${k === 'climb' ? r.cleared : r.score}</b></li>`).join('')}</ol><p class="small">${plural(b.total, 'player')}</p>`}
     ${k === 'daily' && !dailyDone() ? '<button class="btn tape" data-do="daily2">Play today’s puzzles</button>' : ''}<button class="btn" data-do="home">Home</button></main>`;
 }
 

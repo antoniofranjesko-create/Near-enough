@@ -147,7 +147,7 @@ function runScore(run) {
   run.rows.push({ i: run.i, targets: run.p.targets, card: run.p.card.name, text: run.sub && run.sub.text, value: run.sub && run.sub.value, distance: run.sub && run.sub.distance, total: g.total });
   run.phase = 'reveal'; run.last = S.ended(run.seed, run.life, run.i); if (run.last) runRecord(run);
 }
-function runRecord(run) { if (run.mode === 'run' ? !run.life : run.mode === 'climb' && !run.cleared) return;   // out of points in a solo run means no score
+function runRecord(run) {   // a solo run that ran out scores 0: counted as a player, but not listed
   run.saved = boards.add(boardOf(run), run.token, { name: run.name, score: run.life, cleared: run.cleared, ms: run.ms }).catch(e => console.error(e)); }
 function runView(run) {
   const p = run.p, hidden = run.phase === 'intro', c = p.card;
