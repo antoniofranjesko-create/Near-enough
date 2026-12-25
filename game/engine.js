@@ -282,7 +282,8 @@ function claim(g, p, yes) {
 }
 
 // ---------- reveal ----------
-const TIER = ['Won on distance', 'Won on cards used', 'Won on combo', 'Won on target suit'];
+const TIER = ['Closest to the target', 'Tied on distance, won with fewer cards', 'Tied on distance and cards, won with a better combo', 'Tied on distance, cards and combo, won with more cards of the tie-break suit'];
+const decidedBy = (g, i) => i === 1 && mods(g).moreCards ? 'Tied on distance, won with more cards' : TIER[i];
 function share(g, ids, amount) {         // equal split; odd chips carry on, or go left of the dealer in the last round
   const each = Math.floor(amount / ids.length), got = new Map(ids.map(id => [id, each])); let odd = amount - each * ids.length;
   if (g.round < g.rounds) g.carry += odd;
@@ -344,7 +345,7 @@ function revealPoints(g) {
   let decided = 'Nobody had an answer';
   if (good.length === 1) decided = 'The only answer';
   else if (first.length > 1) decided = 'Level on everything: both score';
-  else if (good.length) { const a = good[0].sub.key, b = good[1].sub.key; decided = TIER[a.findIndex((x, i) => x !== b[i])]; }
+  else if (good.length) { const a = good[0].sub.key, b = good[1].sub.key; decided = decidedBy(g, a.findIndex((x, i) => x !== b[i])); }
   g.result = { type: 'points', winners: first.map(p => p.id), wins: {}, rows, decided, notes, pot: 0 };
   for (const r of rows) sayRow(g, r, ' ' + (r.points < 0 ? 'Loses ' + pts(-r.points) : 'Scores ' + r.points) + '.');
   if (first.length) say(g, first.map(p => p.name).join(' and ') + (first.length > 1 ? ' are' : ' is') + ' closest. ' + decided + '.', { k: 'win' });
@@ -368,7 +369,7 @@ function reveal(g) {
     if (!winners.length) result.decided = 'Nobody had an answer';
     else if (good.length === 1) result.decided = 'The only answer';
     else if (winners.length > 1) result.decided = 'Level on everything: split pot';
-    else { const a = good[0].sub.key, b = good[1].sub.key; result.decided = TIER[a.findIndex((x, i) => x !== b[i])]; }
+    else { const a = good[0].sub.key, b = good[1].sub.key; result.decided = decidedBy(g, a.findIndex((x, i) => x !== b[i])); }
   }
 
   // failed backers pay the pot before it is shared
