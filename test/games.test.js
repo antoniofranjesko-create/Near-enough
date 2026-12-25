@@ -4,11 +4,11 @@ const assert = require('assert'), G = require('../game/engine'), B = require('..
 const games = +process.argv[2] || 150, seen = {}, decided = {}, acts = {}; let rounds = 0, folds = 0, ins = 0, foldWins = 0;
 const rnd = n => Math.floor(Math.random() * n), total = g => g.players.reduce((s, p) => s + p.chips, 0) + g.pot + g.carry;
 for (let i = 0; i < games; i++) {
-  const n = 2 + i % 5, mode = i % 2 ? 'betting' : 'points', g = G.newGame(Array.from({ length: n }, (_, k) => ({ id: 'p' + k, name: 'P' + k, bot: true })), { mode, maxBet: G.cfg.maxBets[(i >> 1) % 4] });
+  const n = 2 + i % 11, mode = i % 2 ? 'betting' : 'points', g = G.newGame(Array.from({ length: n }, (_, k) => ({ id: 'p' + k, name: 'P' + k, bot: true })), { mode, maxBet: G.cfg.maxBets[(i >> 1) % 4] });
   g.players.forEach((p, k) => { p.sharp = k % 2; if (i % 6 === 3) p.chips = rnd(4); });
   const start = total(g) - g.bank; let guard = 0;
   const check = where => {
-    const backed = g.phase === 'callit' || ['pass', 'market', 'solve', 'bet', 'bet2'].includes(g.phase) ? g.players.filter(p => p.backed).length : 0;
+    const backed = g.phase === 'callit' || ['pass', 'solve', 'bet', 'bet2'].includes(g.phase) ? g.players.filter(p => p.backed).length : 0;
     assert.equal(total(g) + backed - g.bank, start, where + ' chips ' + g.mystery.id);
     assert(g.players.every(p => p.chips >= 0));
     const ids = g.players.flatMap(p => p.hand.map(c => c.id)).concat(g.shared ? g.shared.id : []); assert.equal(new Set(ids).size, ids.length);
@@ -23,7 +23,6 @@ for (let i = 0; i < games; i++) {
     else if (g.phase === 'auction') assert.equal(G.bid(g, p, B.bid(g, p)), null);
     else if (g.phase === 'callit') assert.equal(G.back(g, p, B.back(g, p)), null);
     else if (g.phase === 'pass') { for (const q of G.live(g)) if (g.phase === 'pass') G.choosePass(g, q, B.spare(g, q).id); }
-    else if (g.phase === 'market') { for (let k = 0; k < 12; k++) for (const q of G.live(g)) B.market(g, q); G.timeUp(g); }
     else if (g.phase === 'claim') { for (const q of g.players) if (g.phase === 'claim') assert.equal(G.claim(g, q, B.claim(g, q)), null); }
     else if (g.phase === 'solve') {
       if (g.lateDue) G.dealLate(g);
@@ -37,6 +36,6 @@ for (let i = 0; i < games; i++) {
   }
   assert.equal(g.records.length, 6); assert(g.champions.length); assert.equal(g.carry, 0);
 }
-assert.equal(Object.keys(seen).length, G.cfg.mystery.filter(m => m.only !== 'solo').length);
-console.log('games: ' + games + ' finished, ' + rounds + ' rounds, all ' + G.cfg.mystery.length + ' mystery cards seen, chips always add up');
+assert.equal(Object.keys(seen).length, G.cfg.mystery.filter(m => !m.off && m.only !== 'solo').length);
+console.log('games: ' + games + ' finished, ' + rounds + ' rounds, 2 to 12 players, all ' + Object.keys(seen).length + ' mystery cards seen, chips always add up');
 console.log('  bots fold ' + Math.round(100 * folds / ins) + '% of hands; ' + Math.round(100 * foldWins / rounds) + '% of rounds end by folding', acts, decided);

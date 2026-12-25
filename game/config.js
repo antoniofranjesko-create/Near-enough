@@ -1,13 +1,17 @@
 // NEAR ENOUGH: every number a playtest might change lives here.
 'use strict';
 module.exports = {
-  minPlayers: 2, maxPlayers: 6,
+  minPlayers: 2, maxPlayers: 12,
   mode: 'points',        // 'points' or 'betting'; chosen in the lobby
-  points: [5, 3, 2, 1],  // points mode: closest first, everyone after that gets 0
+  // points mode: what each place scores, by number of players. About the top two thirds score, and last place never does
+  points: {
+    2: [3], 3: [4, 2], 4: [5, 3, 1], 5: [6, 4, 2, 1], 6: [6, 4, 2, 1], 7: [7, 5, 3, 2, 1], 8: [8, 6, 4, 3, 2, 1], 9: [8, 6, 4, 3, 2, 1],
+    10: [9, 7, 5, 4, 3, 2, 1], 11: [10, 8, 6, 5, 4, 3, 2, 1], 12: [10, 8, 6, 5, 4, 3, 2, 1],
+  },
   lastRoundTimes: 2,     // points mode: the last round is worth this many times as much
   lateBlindTimes: 1,     // betting mode: blinds in the last two rounds are this many times as big
   rounds: 6, startingChips: 10,
-  // two decks, [value, copies per suit]: 48 small cards and 16 big ones
+  // two decks, [value, copies per suit]: 48 small cards and 16 big ones. A deck too small for the table is doubled (big cards, from 9 players)
   small: [[1, 1], [2, 2], [3, 3], [4, 3], [5, 3]],
   big: [[10, 2], [20, 1], [30, 1]],
   dealOrder: ['small', 'small', 'big', 'big', 'small'], // so every hand is 2 big and 3 small
@@ -20,7 +24,7 @@ module.exports = {
   introSeconds: 45,      // time to read the mystery card; ends early when everyone is ready
   firstIntroSeconds: 120, // round 1 waits longer, so new players can finish the tutorial
   turnSeconds: 60,       // a bet, bid or backing; then check, pass or fold automatically
-  passSeconds: 15, marketSeconds: 30, claimSeconds: 15, lateSecondsLeft: 30,
+  passSeconds: 15, claimSeconds: 15, lateSecondsLeft: 30,
 
   // Playing alone. You start with some points, and every puzzle takes some away or gives some back.
   solo: {
@@ -39,34 +43,33 @@ module.exports = {
   },
 
   // only: the mode a card belongs to (none = both). later: never in the first two rounds.
-  // minPlayers: left out of smaller games. mods are read by the engine; anything not mentioned works as in a normal round
+  // off: not dealt when playing with others, but kept so it can come back (mix and two are still used in solo puzzles).
+  // minPlayers: left out of smaller games. A rule with {gaps}, and shares of first place such as 1/2, are worked out for the number of players (scaled in engine.js). mods are read by the engine; anything not mentioned works as in a normal round
   mystery: [
     { id: 'max3', name: 'Max 3', blind: 1, rule: 'Use no more than 3 cards.', mods: { maxCards: 3 } },
     { id: 'exact4', name: 'Exactly 4', blind: 1, rule: 'Use exactly 4 cards.', mods: { minCards: 4, maxCards: 4 } },
     { id: 'all5', name: 'All in 5', blind: 1, rule: 'Use all 5 of your cards.', mods: { minCards: 5, maxCards: 5 } },
     { id: 'longway', name: 'Long way round', blind: 1, rule: 'More cards beats fewer. Closest still comes first.', mods: { moreCards: true } },
     { id: 'sky', name: 'Sky high', blind: 2, rule: 'The target can be anything up to 2000.', mods: { targetMax: 2000 } },
-    { id: 'mix', name: 'Mix it', blind: 1, rule: 'Use at least one join and at least one + − × ÷.', mods: { needJoin: true, needOp: true } },
+    { id: 'mix', off: true, name: 'Mix it', blind: 1, rule: 'Use at least one join and at least one + − × ÷.', mods: { needJoin: true, needOp: true } },
     { id: 'slide', name: 'Slide and add', blind: 1, rule: 'Join, + and − only. No × or ÷.', mods: { ops: '+-' } },
     { id: 'maths', name: 'Maths only', blind: 1, rule: 'No joining cards. Just + − × ÷.', mods: { noJoin: true } },
     { id: 'under', name: 'Don’t go over', blind: 2, rule: 'Get closest without going over the target.', mods: { under: true } },
-    { id: 'two', name: 'Two targets', blind: 1, rule: 'There are two targets. Get close to either.', mods: { targets: 2 } },
-    { id: 'pass', name: 'Pass right', blind: 1, rule: 'After the second deal, pass 1 card to the player on your right.', pointsRule: 'Before solving, pass 1 card to the player on your right.', mods: { step: 'pass' } },
-    { id: 'market', name: 'Market', blind: 1, rule: 'After the second deal, trade cards for 30 seconds.', pointsRule: 'Before solving, trade cards for 30 seconds.', mods: { step: 'market' } },
-    { id: 'shared', name: 'Shared card', blind: 1, rule: 'The second deal is 1 card each, plus 1 face-up card everyone can use.', pointsRule: 'You get 4 cards, plus 1 face-up card everyone can use.', mods: { shared: true } },
+    { id: 'two', off: true, name: 'Two targets', blind: 1, rule: 'There are two targets. Get close to either.', mods: { targets: 2 } },
+    { id: 'pass', off: true, name: 'Pass right', blind: 1, rule: 'After the second deal, pass 1 card to the player on your right.', pointsRule: 'Before solving, pass 1 card to the player on your right.', mods: { step: 'pass' } },
+    { id: 'shared', off: true, name: 'Shared card', blind: 1, rule: 'The second deal is 1 card each, plus 1 face-up card everyone can use.', pointsRule: 'You get 4 cards, plus 1 face-up card everyone can use.', mods: { shared: true } },
     { id: 'late', name: 'Late card', blind: 2, rule: 'Your last card arrives with 30 seconds left.', mods: { late: true } },
-    { id: 'flush', name: 'Flush', blind: 1, rule: 'Win with a flush or suited run for 2 extra chips.', pointsRule: 'Use a flush or suited run and score 2 extra points, win or lose.', mods: { flushBonus: 2 } },
     { id: 'auction', only: 'betting', name: 'Auction', blind: 2, rule: 'No betting. Bid how close you’ll get. The closest bidder must do it to win the pot.', mods: { auction: true } },
     { id: 'second', only: 'betting', name: 'Second bet', blind: 2, rule: 'Bet again after solving, before anyone shows.', mods: { secondBet: true } },
     { id: 'callit', only: 'betting', minPlayers: 3, name: 'Call it', blind: 1, rule: 'After betting, put 1 chip on another player to win.', mods: { callIt: true } },
     { id: 'quick', name: 'Quick', blind: 1, rule: 'Only 30 seconds to solve.', mods: { solveSeconds: 30 } },
     // only when playing alone
     { id: 'bonus', only: 'solo', name: 'Bonus card', blind: 1, rule: 'Use the card with the star for 5 extra points.', mods: { bonus: true } },
-    { id: 'double', only: 'points', name: 'Double points', blind: 1, rule: 'Everything you score this round counts twice.', mods: { times: 2 } },
-    { id: 'bullseye', only: 'points', name: 'Bullseye', blind: 1, rule: 'Hit the target exactly and score 3 extra points, win or lose.', mods: { exactBonus: 3 } },
-    { id: 'allin', only: 'points', name: 'All or nothing', blind: 1, rule: 'Only the closest player scores. They get 8 points.', mods: { onlyFirst: 8 } },
-    { id: 'back', only: 'points', name: 'Back yourself', blind: 1, rule: 'After solving, say if you think you’re closest. Right: 3 extra points. Wrong: lose 2.', mods: { claim: [3, 2] } },
-    { id: 'pickpocket', only: 'points', later: true, name: 'Pickpocket', blind: 1, rule: 'The closest player steals 2 points from the rival with the most points.', mods: { steal: 2 } },
-    { id: 'underdog', only: 'points', later: true, name: 'Underdog', blind: 1, rule: 'Whoever is in last place now scores double this round.', mods: { underdog: 2 } },
+    { id: 'double', off: true, only: 'points', name: 'Double points', blind: 1, rule: 'Everything you score this round counts twice.', mods: { times: 2 } },
+    { id: 'bullseye', off: true, only: 'points', name: 'Bullseye', blind: 1, rule: 'Hit the target exactly and score 3 extra points, win or lose.', mods: { exactBonus: 3 } },
+    { id: 'allin', off: true, only: 'points', name: 'All or nothing', blind: 1, rule: 'Only the closest player scores. They get 8 points.', mods: { onlyFirst: 8 } },
+    { id: 'back', only: 'points', name: 'Back yourself', blind: 1, rule: 'After solving, say if you think you’re {top}. Right: {win} extra. Wrong: lose {lose}.', mods: { claim: { top: 1 / 3, win: 1 / 2, lose: 1 / 3 } } },
+    { id: 'pickpocket', only: 'points', later: true, name: 'Pickpocket', blind: 1, rule: 'The closest player steals {steal} from the rival with the most points.', mods: { steal: 0.4 } },
+    { id: 'underdog', only: 'points', later: true, name: 'Underdog', blind: 1, rule: '{low} scores double this round.', mods: { underdog: 2, low: 1 / 2 } },
   ],
 };

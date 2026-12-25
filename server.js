@@ -20,7 +20,7 @@ app.get('/log/:code', (q, r) => {
 
 const SPEED = +process.env.SPEED || 1;                 // tests run faster than people
 const LOBBY_GRACE_MS = 30000, EMPTY_ROOM_MS = 30 * 60000, REVEAL_SECONDS = 60;
-const BOT_NAMES = ['Abacus', 'Carry', 'Digit', 'Tally', 'Prime', 'Fraction'];
+const BOT_NAMES = ['Abacus', 'Carry', 'Digit', 'Tally', 'Prime', 'Fraction', 'Ratio', 'Decimal', 'Factor', 'Dozen', 'Sigma', 'Cube', 'Remainder'];
 const rooms = Object.create(null);
 const wait = ms => ms / SPEED;
 
@@ -39,7 +39,7 @@ function view(room, seat) {
   const v = {
     version: VERSION, code: room.code, you: seat.id, round: g.round, rounds: g.rounds, phase: g.phase, turn: g.turn, pot: g.pot, toMatch: g.toMatch || 0,
     big: g.big, choice: me.choice, sat: me.sat, maxBet: g.maxBet, first: g.first, order: G.order(g).map(p => p.id),
-    mode: g.mode, points: cfg.points, lastTimes: g.mode === 'points' && g.round === g.rounds ? cfg.lastRoundTimes : 1, claim: me.claim,
+    mode: g.mode, points: G.pointsFor(g.players.length), lastTimes: g.mode === 'points' && g.round === g.rounds ? cfg.lastRoundTimes : 1, claim: me.claim,
     mystery: { id: g.mystery.id, name: g.mystery.name, blind: g.blind, rule: g.rule, mods: g.mystery.mods },
     targets: hidden ? null : g.targets, suit: hidden ? null : g.suit, shared: g.shared && mine(g.shared), feedAt: seat.fed || 0, feed: g.feed.slice(seat.fed || 0),
     left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null, total: room.total || null,
@@ -49,15 +49,14 @@ function view(room, seat) {
     sub: me.sub && { text: me.sub.text, value: me.sub.value, distance: me.sub.key[0], cards: me.sub.used.length }, done: me.done,
     options: (g.phase === 'bet' || g.phase === 'bet2') && g.turn === me.id ? G.betOptions(g, me) : [], raiseMax: (g.phase === 'bet' || g.phase === 'bet2') && g.turn === me.id ? G.raiseMax(g, me) : 0,
     bidMax: g.phase === 'auction' ? G.bidMax(g) : null, passed: !!me.passId,
-    result: showing ? g.result : null, champions: g.champions || null, over: g.phase === 'over',
+    result: showing ? g.result : null, champions: g.champions || null, boosted: !showing && G.boosted(g, me), over: g.phase === 'over',
   };
   if (g.phase === 'solve') { const s = G.solvers(g).filter(p => !p.bot); v.doneCount = s.filter(p => p.done).length; v.solverCount = s.length; }
   if (g.phase === 'intro') v.readyCount = [room.ready.size, humans(room).length];
   seat.fed = g.feed.length;
-  if (g.phase === 'market' && !me.folded) v.offers = g.offers.map(o => ({ from: o.from, card: mine(o.card), mine: o.from === me.id, replies: o.from === me.id ? o.replies.map(r => ({ from: r.from, card: mine(r.card) })) : [], myReply: (o.replies.find(r => r.from === me.id) || { card: {} }).card.id || null }));
   return v;
 }
-function sendRoom(room) { for (const s of humans(room)) s.socket.emit('room', { code: room.code, you: s.id, started: !!room.game, version: VERSION, players: room.seats.map(x => ({ id: x.id, name: x.name, bot: x.bot, online: x.bot || !!x.socket })), min: cfg.minPlayers, max: cfg.maxPlayers, maxBet: room.maxBet, maxBets: cfg.maxBets, mode: room.mode, points: cfg.points, lastTimes: cfg.lastRoundTimes, rounds: cfg.rounds }); }
+function sendRoom(room) { for (const s of humans(room)) s.socket.emit('room', { code: room.code, you: s.id, started: !!room.game, version: VERSION, players: room.seats.map(x => ({ id: x.id, name: x.name, bot: x.bot, online: x.bot || !!x.socket })), min: cfg.minPlayers, max: cfg.maxPlayers, maxBet: room.maxBet, maxBets: cfg.maxBets, mode: room.mode, points: G.pointsFor(room.seats.length), lastTimes: cfg.lastRoundTimes, rounds: cfg.rounds }); }
 function sendState(room) { for (const s of humans(room)) s.socket.emit('state', view(room, s)); }
 
 // ---------- time ----------
@@ -66,7 +65,7 @@ function later(room, ms, fn) {
   const stamp = room.stamp;
   room.timers.push(setTimeout(() => { if (room.stamp !== stamp || !rooms[room.code]) return; try { fn(); } catch (e) { console.error(e); } }, Math.max(0, ms)));
 }
-const secondsFor = g => ({ intro: g.round === 1 ? cfg.firstIntroSeconds : cfg.introSeconds, bet: cfg.turnSeconds, bet2: cfg.turnSeconds, auction: cfg.turnSeconds, callit: cfg.turnSeconds, pass: cfg.passSeconds, market: cfg.marketSeconds, claim: cfg.claimSeconds, solve: G.solveSeconds(g), reveal: REVEAL_SECONDS })[g.phase];
+const secondsFor = g => ({ intro: g.round === 1 ? cfg.firstIntroSeconds : cfg.introSeconds, bet: cfg.turnSeconds, bet2: cfg.turnSeconds, auction: cfg.turnSeconds, callit: cfg.turnSeconds, pass: cfg.passSeconds, claim: cfg.claimSeconds, solve: G.solveSeconds(g), reveal: REVEAL_SECONDS })[g.phase];
 
 // Call after every change. Starts a new clock only when the game is waiting for something new.
 function tick(room, force) {
@@ -82,7 +81,6 @@ function tick(room, force) {
     if (turn && turn.bot) later(room, wait(1100 + Math.random() * 1300), () => { botTurn(g, turn); tick(room); });
     if (g.phase === 'pass') for (const p of G.live(g)) if (p.bot) later(room, wait(1500 + Math.random() * 4000), () => { G.choosePass(g, p, B.spare(g, p).id); tick(room); });
     if (g.phase === 'claim') for (const p of g.players) if (p.bot) later(room, wait(1200 + Math.random() * 3000), () => { G.claim(g, p, B.claim(g, p)); tick(room); });
-    if (g.phase === 'market') for (const p of G.live(g)) if (p.bot) for (let s = 2; s < cfg.marketSeconds - 2; s += 5) later(room, wait(s * 1000 + Math.random() * 3000), () => { if (!p.bot) return; if (B.market(g, p)) sendState(room); });
     if (g.phase === 'solve') {
       if (g.lateDue) later(room, wait((secs - cfg.lateSecondsLeft) * 1000), () => { lateCard(room); });
       else queueBots(room);
@@ -264,9 +262,6 @@ io.on('connection', socket => {
       case 'claim': err = G.claim(g, p, d.yes); break;
       case 'back': err = G.back(g, p, d.id || null); break;
       case 'pass': err = G.choosePass(g, p, d.id); break;
-      case 'offer': err = G.offer(g, p, d.id || null); break;
-      case 'reply': err = G.reply(g, p, d.to, d.id); break;
-      case 'accept': err = G.accept(g, p, d.from); break;
       case 'submit': err = G.submit(g, p, d.tree); break;
       case 'done': G.setDone(g, p, d.on); maybeAllDone(room); break;
       default: return;

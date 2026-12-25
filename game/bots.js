@@ -4,9 +4,8 @@ const C = require('./core'), G = require('./engine');
 const rnd = n => Math.floor(Math.random() * n);
 const pick = a => a[rnd(a.length)];
 const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const ALL = []; for (const [v, k] of G.cfg.small.concat(G.cfg.big)) for (const s of G.cfg.suits) for (let i = 0; i < k; i++) ALL.push({ v, s });
-function unseen(known) {
-  const left = ALL.slice();
+function unseen(g, known) {
+  const left = G.cardList(g.players.length);
   for (const c of known) { const i = left.findIndex(x => x.v === c.v && x.s === c.s); if (i >= 0) left.splice(i, 1); }
   return left;
 }
@@ -19,7 +18,7 @@ const BIG = G.cfg.dealOrder.filter(x => x === 'big').length, SMALL = G.cfg.dealO
 const worst = [9999, 0, 0, 0];
 // chance of beating one other player, by dealing out possible endings
 function strength(g, p, samples) {
-  const have = G.holding(g, p), pool = unseen(have), got = have.filter(G.isBig).length, nb = Math.max(0, BIG - got), ns = Math.max(0, SMALL - have.length + got); let win = 0; const dist = [];
+  const have = G.holding(g, p), pool = unseen(g, have), got = have.filter(G.isBig).length, nb = Math.max(0, BIG - got), ns = Math.max(0, SMALL - have.length + got); let win = 0; const dist = [];
   for (let i = 0; i < samples; i++) {
     const d = shuffled(pool).map((c, j) => ({ ...c, id: 'x' + j })), big = d.filter(G.isBig), small = d.filter(c => !G.isBig(c));
     const mine = p.sub && (g.phase === 'bet2' || g.phase === 'claim') ? p.sub : look(g, have.concat(big.slice(0, nb), small.slice(0, ns))), theirs = look(g, big.slice(nb, nb + BIG).concat(small.slice(ns, ns + SMALL)));
@@ -62,15 +61,6 @@ function spare(g, p) {
   for (const c of p.hand) { const r = look(g, p.hand.filter(x => x !== c)), k = r ? r.key : worst; if (!bestKey || C.cmp(k, bestKey) < 0) { bestKey = k; bestCard = c; } }
   return bestCard;
 }
-const improves = (g, p, give, get) => { const a = look(g, p.hand), b = look(g, p.hand.map(c => c === give ? get : c)); return b && (!a || C.cmp(b.key, a.key) < 0); };
-function market(g, p) {            // one small move at a time
-  const mine = g.offers.find(o => o.from === p.id);
-  if (mine) { const r = mine.replies.find(r => improves(g, p, mine.card, r.card)); if (r) { G.accept(g, p, r.from); return true; } }
-  const s = spare(g, p);
-  for (const o of g.offers) if (o.from !== p.id && !o.replies.some(r => r.from === p.id) && s && improves(g, p, s, o.card)) { G.reply(g, p, o.from, s.id); return true; }
-  if (!mine && s && Math.random() < 0.6) { G.offer(g, p, s.id); return true; }
-  return false;
-}
 // Bots differ: some only see one sum, some see two. They all miss things.
 function solve(g, p) {
   const cards = G.holding(g, p); let r = C.best(cards, g.targets, g.suit, G.mods(g), sums(g, p.sharp ? 2 : 1));
@@ -80,5 +70,11 @@ function solve(g, p) {
   }
   if (r) G.submit(g, p, r.tree);
 }
-function claim(g, p) { return !!p.sub && field(g, strength(g, p, 30).win) > 0.42; }   // worth it above 40%
-module.exports = { claim, choose, bet, bid, back, spare, market, solve };
+// Chance of at most top - 1 rivals doing better. Worth saying yes above lose / (win + lose), about 40%.
+function claim(g, p) {
+  if (!p.sub) return false;
+  const { top } = G.mods(g).claim, n = g.players.length - 1, lose = 1 - strength(g, p, 30).win; let c = 1, sum = 0;
+  for (let k = 0; k < top; k++) { sum += c * Math.pow(lose, k) * Math.pow(1 - lose, n - k); c = c * (n - k) / (k + 1); }
+  return sum > 0.45;
+}
+module.exports = { claim, choose, bet, bid, back, spare, solve };

@@ -7,9 +7,17 @@ const C = require('./core');
 const rint = n => crypto.randomInt(n);
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rint(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 const isBig = c => cfg.big.some(x => x[0] === c.v);
-function freshDecks() {
+// Every card in play for n players. A deck that would run out is doubled.
+function cardList(n) {
   const d = [];
-  for (const [v, copies] of cfg.small.concat(cfg.big)) for (const s of cfg.suits) for (let k = 0; k < copies; k++) d.push({ v, s });
+  for (const kind of ['small', 'big']) {
+    const size = cfg[kind].reduce((t, x) => t + x[1], 0) * cfg.suits.length, need = cfg.dealOrder.filter(x => x === kind).length * n + (kind === 'small' ? 1 : 0), decks = Math.ceil(need / size);
+    for (const [v, copies] of cfg[kind]) for (const s of cfg.suits) for (let k = 0; k < copies * decks; k++) d.push({ v, s });
+  }
+  return d;
+}
+function freshDecks(n) {
+  const d = cardList(n);
   shuffle(d); d.forEach((c, i) => { c.id = 'c' + i; });   // ids are given after the shuffle, so they say nothing about the card
   return { small: d.filter(c => !isBig(c)), big: d.filter(isBig) };
 }
@@ -19,9 +27,22 @@ const pts = n => n + (n === 1 || n === -1 ? ' point' : ' points');
 
 // Six rounds' worth of mystery cards that suit the mode and the number of players.
 function mysteryDeck(mode, n) {
-  const d = shuffle(cfg.mystery.filter(m => (!m.only || m.only === mode) && n >= (m.minPlayers || 0)));
+  const d = shuffle(cfg.mystery.filter(m => !m.off && (!m.only || m.only === mode) && n >= (m.minPlayers || 0)));
   for (const i of [0, 1]) if (d[i].later) { const j = d.findIndex((m, k) => k > 1 && !m.later); [d[i], d[j]] = [d[j], d[i]]; }
   return d;
+}
+
+const pointsFor = n => cfg.points[Math.max(2, Math.min(n, cfg.maxPlayers))];
+// Cards worth a share of first place, or about a share of the table, are worked out for the number of players.
+function scaled(card, n) {
+  const m = { ...card.mods }, first = pointsFor(n)[0], say = {};
+  if (m.claim) {
+    const top = Math.max(1, Math.round(n * m.claim.top)); m.claim = { top, win: Math.ceil(first * m.claim.win), lose: Math.round(first * m.claim.lose) };
+    say.top = top > 1 ? 'in the top ' + top : 'closest'; say.win = pts(m.claim.win); say.lose = String(m.claim.lose);
+  }
+  if (m.steal) { m.steal = Math.round(first * m.steal); say.steal = pts(m.steal); }
+  if (m.low) { m.low = Math.floor(n * m.low); say.low = m.low > 1 ? 'The bottom half of the table (' + m.low + ' players)' : 'Whoever is in last place now'; }
+  return { ...card, mods: m, rule: card.rule.replace(/\{(\w+)\}/g, (_, k) => say[k]) };
 }
 
 function newGame(seats, opts) {
@@ -48,8 +69,8 @@ const deal = (g, p, n) => { for (let i = 0; i < n; i++) p.hand.push(g.decks[cfg.
 
 function startRound(g) {
   g.round++; g.dealer = (g.dealer + 1) % N(g);
-  g.decks = freshDecks(); g.mystery = g.mysteryDeck[(g.round - 1) % g.mysteryDeck.length];
-  g.shared = null; g.result = null; g.bid = null; g.offers = []; g.turn = null; g.secondDone = false;
+  g.decks = freshDecks(N(g)); g.mystery = scaled(g.mysteryDeck[(g.round - 1) % g.mysteryDeck.length], N(g));
+  g.shared = null; g.result = null; g.bid = null; g.turn = null; g.secondDone = false;
   g.pot = g.carry; g.carry = 0;
   const m = mods(g);
   const betting = g.mode === 'betting';
@@ -224,36 +245,10 @@ function finishPass(g) {
   L.forEach((p, i) => { const to = L[(i + L.length - 1) % L.length]; to.hand.push(out[i]); to.got = out[i].id; });
   say(g, 'Everyone passed a card to the right.'); startSolve(g);
 }
-function offer(g, p, id) {
-  if (g.phase !== 'market' || p.folded) return 'The market is closed';
-  g.offers = g.offers.filter(o => o.from !== p.id);
-  for (const o of g.offers) o.replies = o.replies.filter(r => r.from !== p.id || r.card.id !== id);
-  if (id === null) return null;
-  const c = p.hand.find(c => c.id === id); if (!c) return 'You don’t hold that card';
-  g.offers.push({ from: p.id, card: c, replies: [] }); return null;
-}
-function reply(g, p, to, id) {
-  const o = g.phase === 'market' && !p.folded && g.offers.find(o => o.from === to);
-  if (!o || to === p.id) return 'That offer has gone';
-  const c = p.hand.find(c => c.id === id); if (!c) return 'You don’t hold that card';
-  o.replies = o.replies.filter(r => r.from !== p.id); o.replies.push({ from: p.id, card: c }); return null;
-}
-function accept(g, p, from) {
-  const o = g.phase === 'market' && g.offers.find(o => o.from === p.id), r = o && o.replies.find(r => r.from === from);
-  if (!r) return 'That trade has gone';
-  const q = byId(g, from), i = p.hand.indexOf(o.card), j = q.hand.indexOf(r.card);
-  if (i < 0 || j < 0) return 'That trade has gone';
-  p.hand[i] = r.card; q.hand[j] = o.card;
-  // anything that used a traded card is off the table
-  const moved = [o.card, r.card];
-  g.offers = g.offers.filter(x => !moved.includes(x.card));
-  for (const x of g.offers) x.replies = x.replies.filter(y => !moved.includes(y.card));
-  say(g, p.name + ' and ' + q.name + ' trade a card.'); g.rec.trades = (g.rec.trades || 0) + 1; return null;
-}
 const solvers = g => mods(g).auction && g.bid ? [byId(g, g.bid.by)] : live(g);
 const solveSeconds = g => mods(g).solveSeconds || cfg.solveSeconds;
 function startSolve(g) {
-  g.phase = 'solve'; g.offers = []; g.solveStart = Date.now(); g.lateDue = !!mods(g).late;
+  g.phase = 'solve'; g.solveStart = Date.now(); g.lateDue = !!mods(g).late;
   for (const p of g.players) { p.sub = null; p.done = false; }
 }
 function dealLate(g) {
@@ -275,7 +270,7 @@ function endSolve(g) {
   if (g.phase !== 'solve') return;
   if (g.lateDue) dealLate(g);
   if (mods(g).secondBet && !g.secondDone) { g.secondDone = true; say(g, 'Answers are locked. One more round of betting.'); startBetting(g, 'bet2'); }
-  else if (mods(g).claim) { g.phase = 'claim'; say(g, 'Answers are locked. Who thinks they’re closest?'); }
+  else if (mods(g).claim) { g.phase = 'claim'; say(g, 'Answers are locked. Who thinks they’re ' + (mods(g).claim.top > 1 ? 'in the top ' + mods(g).claim.top : 'closest') + '?'); }
   else reveal(g);
 }
 function claim(g, p, yes) {
@@ -313,21 +308,25 @@ const showRow = (g, p) => p.sub
   : { id: p.id, none: true, hand: holding(g, p) };
 const sayRow = (g, r, more) => say(g, byId(g, r.id).name + (r.none ? ' has no answer.' : ': ' + r.text + (r.text === String(r.value) ? '' : ' = ' + r.value) + ', ' + (r.distance ? r.distance + ' away' : 'exact') + '. ' + r.cards + (r.cards === 1 ? ' card' : ' cards') + (r.combo ? ', ' + C.COMBO[r.combo].toLowerCase() : '') + '.') + (more || ''), { k: 'show', hand: r.hand, used: r.none ? [] : r.used.map(c => c.id) });
 
+// Underdog: is this player in the bottom half (or last) as things stand? Never anyone who shares the lead.
+function boosted(g, p) {
+  const m = mods(g); if (!m.underdog) return false;
+  const was = g.players.map(q => q.points).sort((a, b) => a - b); return p.points <= was[m.low - 1] && p.points < was[was.length - 1];
+}
 function revealPoints(g) {
   const m = mods(g), notes = [], before = new Map(g.players.map(p => [p.id, p.points]));
   const good = g.players.filter(p => p.sub).sort((a, b) => C.cmp(a.sub.key, b.sub.key)), none = g.players.filter(p => !p.sub);
   const first = good.filter(p => C.cmp(p.sub.key, good[0].sub.key) === 0), times = (m.times || 1) * lastDouble(g);
-  const low = Math.min(...before.values()), level = [...before.values()].every(x => x === low);
+  const up = new Set(g.players.filter(p => boosted(g, p)).map(p => p.id)), place = pointsFor(N(g));
   const rows = good.concat(none).map(p => {
     const r = showRow(g, p), add = (t, n) => { if (n) { r.parts.push([t, n]); r.points += n; } };
     r.points = 0; r.parts = []; r.place = p.sub ? good.findIndex(q => C.cmp(q.sub.key, p.sub.key) === 0) + 1 : 0;
     if (r.place) {
-      add('Place', m.onlyFirst ? (r.place === 1 ? m.onlyFirst : 0) : cfg.points[r.place - 1] || 0);
+      add('Place', m.onlyFirst ? (r.place === 1 ? m.onlyFirst : 0) : place[r.place - 1] || 0);
       if (m.exactBonus && !r.distance) add('Bullseye', m.exactBonus);
-      if (m.flushBonus && r.combo >= 2) add(C.COMBO[r.combo], m.flushBonus);
-      if (m.underdog && !level && before.get(p.id) === low) add('Underdog', r.points * (m.underdog - 1));
+      if (up.has(p.id)) add('Underdog', r.points * (m.underdog - 1));
     }
-    if (m.claim && p.claim) add(r.place === 1 ? 'Backed yourself' : 'Wrong call', r.place === 1 ? m.claim[0] : -m.claim[1]);
+    if (m.claim && p.claim) { const ok = r.place && r.place <= m.claim.top; add(ok ? 'Backed yourself' : 'Wrong call', ok ? m.claim.win : -m.claim.lose); }
     r.claim = m.claim ? !!p.claim : undefined;
     if (times > 1) add(times === 2 ? 'Double' : 'Times ' + times, r.points * (times - 1));
     return r;
@@ -387,7 +386,6 @@ function reveal(g) {
   for (const id of Object.keys(result.wins)) if (winners.length && !m.auction && !result.winners.includes(id)) notes.push(byId(g, id).name + ' wins a side pot of ' + chips(result.wins[id]) + ', because ' + winners.map(p => p.name).join(' and ') + ' had fewer chips in.');
   if (!result.auctionFail) for (const id of result.winners) {
     const p = byId(g, id); if (!p.sub) continue;
-    if (m.flushBonus && C.combo(p.sub.used) >= 2) { p.chips += m.flushBonus; g.bank += m.flushBonus; notes.push(p.name + ' won with a ' + C.COMBO[C.combo(p.sub.used)].toLowerCase() + ': +' + chips(m.flushBonus) + '.'); }
   }
   if (g.carry && result.winners.length) notes.push(chips(g.carry) + ' left over ' + (g.carry === 1 ? 'goes' : 'go') + ' into the next pot.');
   result.rows = good.concat(inn.filter(p => !p.sub)).map(p => showRow(g, p));
@@ -421,9 +419,8 @@ function timeUp(g) {
   else if (g.phase === 'auction') bid(g, p, null);
   else if (g.phase === 'callit') back(g, p, null);
   else if (g.phase === 'pass') finishPass(g);
-  else if (g.phase === 'market') startSolve(g);
   else if (g.phase === 'solve') endSolve(g);
   else if (g.phase === 'claim') reveal(g);
 }
 
-module.exports = { newGame, isBig, score, claim, mysteryDeck, order, say, choose, raiseMax, byId, live, holding, solvers, mods, betOptions, bidMax, solveSeconds, afterIntro, bet, bid, back, choosePass, offer, reply, accept, submit, setDone, dealLate, endSolve, next, timeUp, cfg };
+module.exports = { newGame, scaled, boosted, pointsFor, cardList, isBig, score, claim, mysteryDeck, order, say, choose, raiseMax, byId, live, holding, solvers, mods, betOptions, bidMax, solveSeconds, afterIntro, bet, bid, back, choosePass, submit, setDone, dealLate, endSolve, next, timeUp, cfg };

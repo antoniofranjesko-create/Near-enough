@@ -61,7 +61,7 @@ for (let i = 0; i < 400; i++) {
 {
   const G = require('../game/engine'), count = v => cfg.small.concat(cfg.big).find(x => x[0] === v)[1] * cfg.suits.length;
   assert.deepEqual([1, 2, 3, 4, 5, 10, 20, 30].map(count), [4, 8, 12, 12, 12, 8, 4, 4]); assert.equal(C.evaluate(J(0, 1), cards('20♠ 5♥'), {}).value, 205);
-  for (const mode of ['points', 'betting']) for (const id of cfg.mystery.filter(m => (!m.only || m.only === mode) && !m.mods.auction).map(m => m.id)) for (const k of [2, 6]) for (let i = 0; i < 5; i++) {
+  for (const mode of ['points', 'betting']) for (const id of cfg.mystery.filter(m => (!m.only || m.only === mode) && !m.mods.auction).map(m => m.id)) for (const k of [2, 6, 12]) for (let i = 0; i < 5; i++) {
     const g = G.newGame(Array.from({ length: k }, (_, j) => ({ id: 'p' + j, name: 'P' + j, bot: true })), { mode, mystery: Array(6).fill(id) }); const bigs = p => G.holding(g, p).filter(G.isBig).length;
     if (mode === 'betting') { for (const p of g.players) { assert.deepEqual([p.hand.length, bigs(p)], [3, 1]); G.choose(g, p, true); } }
     G.afterIntro(g); while (g.phase === 'bet') G.bet(g, G.byId(g, g.turn), 'check'); while (g.phase === 'callit') G.back(g, G.byId(g, g.turn), null); if (g.lateDue) G.dealLate(g);
