@@ -157,7 +157,7 @@ function runView(run) {
     you: 'me', players: [{ id: 'me', name: run.name, chips: run.life, online: true }], order: ['me'], life: run.life, start: S.R.start, cleared: run.cleared, ms: run.ms, rules: S.R, level: S.level(run.seed, run.i), price: S.price(run.seed, run.i), nextPrice: S.price(run.seed, run.i + 1), nextLevel: S.level(run.seed, run.i + 1), stopped: !!run.stopped,
     mystery: { id: c.id, name: c.name, rule: c.rule, mods: c.mods }, targets: hidden ? null : p.targets, suit: hidden ? null : p.suit, hand: hidden ? [] : p.hand, handSize: S.HAND, shared: null,
     left: run.phase === 'solve' ? Math.max(0, run.deadline - Date.now()) : null, total: run.phase === 'solve' ? run.total : null, solver: true, done: false, ready: false, feedAt: 0, feed: [],
-    sub: run.sub && { text: run.sub.text, value: run.sub.value, distance: run.sub.distance, cards: run.sub.cards }, result: run.result, rows: run.phase === 'over' ? run.rows : null,
+    sub: run.sub && { text: run.sub.text, value: run.sub.value, distance: run.sub.distance, cards: run.sub.cards, joins: run.sub.joins }, result: run.result, rows: run.phase === 'over' ? run.rows : null,
     log: run.phase === 'reveal' || run.phase === 'over' ? run.log : null, next: S.untilTomorrow(),
   };
 }

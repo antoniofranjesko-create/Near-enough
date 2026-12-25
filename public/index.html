@@ -130,6 +130,9 @@ h1,h2,p{margin:0}
 .hero.slim{padding-top:max(26px,env(safe-area-inset-top))}.hero.slim h1{font-size:48px;margin-bottom:14px}
 .ladder{display:flex;gap:4px;margin-bottom:10px}.ladder span{flex:1;background:var(--paper);border-radius:8px;text-align:center;padding:6px 1px;font-size:12.5px;font-weight:600;white-space:nowrap}.ladder b{display:block;font:700 23px/1.05 var(--num)}.ladder .x{background:var(--tape);flex:1.35}
 .foot{position:sticky;bottom:-18px;background:#fff;margin:14px -4px -18px;padding:10px 4px 18px}
+.tries{display:flex;gap:8px}.tries>div{flex:1;min-width:0;background:#fff;border:2px solid var(--line);border-radius:10px;padding:6px 12px 7px;font-weight:600;line-height:1.2}.tries span,.tries small{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tries small{font-size:14px;color:var(--soft)}.tries b{display:block;font:700 40px/1 var(--num);margin:1px 0}.tries .sub{border-color:var(--ink)}.tries .up{background:var(--tape2);border-color:var(--ink)}.tries .up small{color:var(--ink);font-weight:700}.tries .down b{color:var(--soft)}
+@media (max-height:700px){.tries+p,#stage .ladder+p{display:none}}
+#stage .ladder span{background:#fff}#stage .ladder .x{background:var(--tape)}
 .steps.many{gap:3px}.seg.four .btn{padding:8px 2px;font-size:14.5px}
 .score.life{align-items:stretch}.score b.low{color:var(--H)}
 .score-list,.sums,.tally,.board{list-style:none;margin:0;padding:0}
@@ -327,7 +330,7 @@ function deckHtml() {
   if (t) {
     const e = Core.evaluate(t.tree, cards(), m), used = e.used || [];
     left = ws.op ? `${t.value} ${Core.SIGN[ws.op]} …` : esc(Core.text(t.tree, cards())) + (t.tree.n ? '' : ' = ' + t.value);
-    const k = Core.combo(used), d = Core.distance(t.value, st.targets); right = [away(d), plural(used.length, 'card'), st.solo ? signed0(Core.soloPoints(st.rules, { distance: d, cards: used.length, joins: e.joins }, st.handSize, 0).worth) + ' points' : Core.COMBO[k]].filter(Boolean).join(' · ');
+    const k = Core.combo(used), d = Core.distance(t.value, st.targets); right = [away(d), plural(used.length, 'card'), st.solo ? '' : Core.COMBO[k]].filter(Boolean).join(' · ');
     err = Core.finalCheck(e, m, st.targets);
   }
   if (t || solving) h += `<div class="live"><span>${left}</span><span>${right}</span></div>`;
@@ -335,13 +338,13 @@ function deckHtml() {
   if (solving) {
     const same = t && st.sub && Core.text(t.tree, cards()) === st.sub.text;
     h += `<div class="acts"><button class="btn tape" data-do="submit" ${!t || err || same || ws.op ? 'disabled' : ''}>${same ? 'Submitted' : t && !err ? 'Submit ' + t.value : err && t ? esc(err) : 'Submit'}</button>
-      <button class="btn ${st.done ? 'go' : ''}" data-do="done" aria-pressed="${st.done}" ${st.lateDue || !st.sub ? 'disabled' : ''}>${st.done ? 'Waiting…' : st.solo ? 'Lock it in' : 'I’m done'}</button></div>`;
+      <button class="btn ${st.done ? 'go' : ''}" data-do="done" aria-pressed="${st.done}" ${st.lateDue || !st.sub ? 'disabled' : ''}>${st.done ? 'Waiting…' : st.solo ? 'Lock in' + (st.sub ? ' ' + st.sub.value : '') : 'I’m done'}</button></div>`;
   }
   return h;
 }
 // Only touch the page where something changed, so a tap is never lost to someone else's move.
 function put(id, html) { const n = $(id); if (n && n._html !== html) { n._html = html; n.innerHTML = html; } if (n) n.hidden = !html; }
-function renderDeck() { put('deck', deckHtml()); }
+function renderDeck() { put('deck', deckHtml()); if (st.solo && st.phase === 'solve') put('stage', stageHtml()); }   // alone, the points change with every tap
 
 // ---------- stage ----------
 const who = id => { const p = st.players.find(p => p.id === id); return p ? (p.id === st.you ? 'You' : esc(p.name)) : '?'; };
@@ -394,6 +397,7 @@ const feedLine = f => {
 };
 const handHtml = (hand, used) => hand.slice().sort((a, b) => used.includes(b.id) - used.includes(a.id)).map(c => used.includes(c.id) ? mini(c) : `<span class="held">${mini(c)}</span>`).join(' ');
 function stageHtml() {
+  if (st.solo && st.phase === 'solve') return soloTry();
   if (st.solo && st.phase !== 'solve') return soloStage();
   const mine = st.turn === st.you, me = st.players.find(p => p.id === st.you);
   const waiting = `<h2>${who(st.turn)} to play</h2>`, out = st.sat ? 'You’re sitting out this round.' : 'You’ve folded this round.';
@@ -426,7 +430,7 @@ function stageHtml() {
     }
     case 'solve':
       if (!st.solver) return `<h2>${st.bid ? who(st.bid.by) + (st.bid.by === st.you ? ' are' : ' is') + ' solving' : 'Everyone else is solving'}</h2><p>${st.bid ? 'Bid: ' + (st.bid.value ? 'within ' + st.bid.value : 'exact') + '.' : out}</p>`;
-      return `${st.bid ? `<p>You bid ${st.bid.value ? 'within ' + st.bid.value : 'exact'}.</p>` : ''}${st.lateDue ? '<p>Your last card comes with 30 seconds left.</p>' : ''}${st.sub ? `<p>Your answer: <b>${esc(st.sub.text)}${st.sub.text === String(st.sub.value) ? '' : ' = ' + st.sub.value}</b>, ${away(st.sub.distance)} You can still change it.</p>`.replace(' away You', ' away. You') : '<p>Get as close as you can, then submit.</p>'}${st.solo ? soloWorth() : ''}${st.solverCount > 1 && st.doneCount ? `<p class="small">${st.doneCount} of ${st.solverCount} finished</p>` : ''}`;
+      return `${st.bid ? `<p>You bid ${st.bid.value ? 'within ' + st.bid.value : 'exact'}.</p>` : ''}${st.lateDue ? '<p>Your last card comes with 30 seconds left.</p>' : ''}${st.sub ? `<p>Your answer: <b>${esc(st.sub.text)}${st.sub.text === String(st.sub.value) ? '' : ' = ' + st.sub.value}</b>, ${away(st.sub.distance)} You can still change it.</p>`.replace(' away You', ' away. You') : '<p>Get as close as you can, then submit.</p>'}${st.solverCount > 1 && st.doneCount ? `<p class="small">${st.doneCount} of ${st.solverCount} finished</p>` : ''}`;
     case 'reveal': return revealHtml();
     case 'over': {
       const o = st.players.slice().sort((a, b) => b.chips - a.chips), w = st.champions;
@@ -581,7 +585,7 @@ const dailyDone = () => { const r = readJson('ne_run_daily'); return r && r.over
 const dailyLine = () => { const r = dailyDone(), p = savedRun('daily'); return r ? `Done for today: ${plural(r.score, 'point')}` : p && p.log.length ? 'Carry on with today’s puzzles' : '5 puzzles, the same for everyone today'; };
 function goAlone(mode) { $('toast').hidden = true; store.set('ne_alone', mode); socket.emit('alone', { mode, name: store.get('ne_name') || '', token, saved: savedRun(mode) }); }
 socket.on('played', () => { store.set('ne_alone', null); DO.boards(); toast('You’ve already played today.'); });
-const SCORING = mode => `<div class="ladder"><span class="x"><b>+15</b>Exact</span>${[5, 4, 3, 2, 1].map((n, i) => `<span><b>+${n}</b>${i + 1} away</span>`).join('')}</div>
+const SCORING = mode => `${ladder()}
 <p><b>6 or more away:</b> lose 1 point for each 1 you’re away, up to 20. No answer loses 20.</p>
 <h3>Bonuses</h3><ul class="score-list"><li><b>+3</b><span>for each card left out, on an exact hit. If you’re within 5 it’s +1.</span></li><li><b>+5</b><span>for an exact hit with only + − × ÷, and no cards in a row.</span></li></ul>
 <p>You start with 30 points. Reach 0 and you’re out.</p>${mode === 'daily' ? '' : (mode ? '' : '<h3>Solo run and Climb</h3>') + (mode === 'climb' ? '' : `<p>${mode ? '' : '<b>Solo run:</b> '}Each puzzle costs points to play: 1 at first, and 1 more every 2 puzzles. Stop between puzzles to keep your points. Run out and you score nothing.</p>`) + (mode === 'run' ? '' : `<p>${mode ? '' : '<b>Climb:</b> '}3 puzzles on each of 10 levels. Exact answers get harder to find, the clock gets shorter, and each puzzle costs 2 points for every level you’re on. Level 10 goes on until you’re out.</p>`)}`;
@@ -598,7 +602,19 @@ function soloScore() {
   const s = st, box = (t, n, c = '') => `<div class="${c}"><span class="nm">${t}</span><b class="${c === 'you' && s.life <= 15 ? 'low' : ''}">${n}</b></div>`;
   return box('Points', s.life, 'you') + (s.phase !== 'over' && s.price ? box('Costs to play', s.phase === 'reveal' && !s.last ? s.nextPrice : s.price) : '') + (s.mode === 'daily' ? '' : box('Cleared', s.cleared));
 }
-const soloWorth = () => { const t = ws.tiles[ws.sel]; return st.sub && !(t && Core.text(t.tree, cards()) !== st.sub.text) ? '<p class="small">Lock it in when you’re happy, or keep looking for more points.</p>' : ''; };
+// While solving: what the answer in hand is worth, next to the one already submitted.
+function soloTry() {
+  const t = ws.sel == null || ws.op ? null : ws.tiles[ws.sel], val = a => Core.soloPoints(st.rules, a, st.handSize, 0);
+  const why = p => [p.hit === st.rules.exact ? 'Exact ' + signed0(p.hit) : '', p.spare ? 'cards left out ' + signed0(p.spare) : '', p.maths ? 'only + − × ÷ ' + signed0(p.maths) : ''].filter(Boolean);
+  const box = (name, a, p, note, c) => `<div class="${c}"><span>${name}: ${a.value}</span><b>${signed0(p.worth)}</b><small>${note}</small></div>`;
+  let now = null, bad = '';
+  if (t) { const e = Core.evaluate(t.tree, cards(), st.mystery.mods); bad = Core.finalCheck(e, st.mystery.mods, st.targets) || ''; if (!bad) now = { value: t.value, distance: Core.distance(t.value, st.targets), cards: e.used.length, joins: e.joins, text: Core.text(t.tree, cards()) }; }
+  const sub = st.sub, a = sub && val(sub), b = now && val(now), same = sub && now && now.text === sub.text, d = a && b ? b.worth - a.worth : 0, p = same || !b ? a : b, parts = p ? why(p) : [];
+  if (!sub && !now) return ladder() + `<p>${bad ? '' : 'Tap your cards to see what an answer is worth.'}</p>`;
+  return `<div class="tries">${sub ? box('Submitted', sub, a, away(sub.distance), 'sub') : ''}${now && !same ? box('This one', now, b, !sub ? away(now.distance) : d > 0 ? plural(d, 'point') + ' better' : d < 0 ? plural(-d, 'point') + ' worse' : 'Same points', !sub ? '' : d > 0 ? 'up' : d < 0 ? 'down' : '') : ''}</div>
+    <p class="small">${parts.length > 1 ? parts.join(', ') : same || !now ? 'Lock in ' + sub.value + ', or keep looking for more points.' : '&nbsp;'}</p>`;
+}
+const ladder = () => `<div class="ladder"><span class="x"><b>+15</b>Exact</span>${[5, 4, 3, 2, 1].map((n, i) => `<span><b>+${n}</b>${i + 1} away</span>`).join('')}</div>`;
 function soloStage() {
   const s = st, r = s.result;
   if (s.phase === 'intro') return '<h2>Ready?</h2><p style="font-size:18px">Your cards, the target and the clock start when you’re ready.</p>';
