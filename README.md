@@ -1,6 +1,6 @@
 # Near Enough
 
-Online playtest build. 2 to 12 players, phones or laptops, with computer players to fill seats. Also daily puzzles, a solo run and a 10-level climb, with leaderboards.
+Online playtest build. 2 to 12 players, phones or laptops, with computer players to fill seats. Also daily puzzles, an infinite mode and a 10-level climb, with leaderboards.
 
 ## Run it
 

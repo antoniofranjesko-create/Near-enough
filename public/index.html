@@ -726,10 +726,10 @@ const dailyLine = () => { const r = dailyDone(), p = savedRun('daily'); return r
 // What this player has going in a mode: { cleared, life }, or null. The server and this device both remember; the newer one counts.
 let mine = null, titled = '';
 function going(mode) {
-  const l = readJson('ne_run_' + mode), a = l && l.v === 3 && l.log && { cleared: l.cleared || 0, life: l.score, born: l.born || 0, n: l.log.length, over: l.over || l.stop }, b = mine && mine.runs[mode].born && mine.runs[mode];
+  const l = readJson('ne_run_' + mode), a = l && l.v === 3 && l.log && { cleared: l.cleared || 0, life: l.score, born: l.born || 0, n: l.log.length, over: l.over || l.stop }, m = mine && mine.runs[mode], b = m && m.born && m;
   const x = !a ? b : !b ? a : b.born > a.born || b.born === a.born && b.n > a.n ? b : a; return x && x.n && !x.over ? x : null;
 }
-const bestOf = mode => { const l = readJson('ne_best_' + mode); return Math.max(l && l.v === 3 && l.cleared || 0, mine ? mine.runs[mode].best : 0); };
+const bestOf = mode => { const l = readJson('ne_best_' + mode); return Math.max(l && l.v === 3 && l.cleared || 0, mine && mine.runs[mode] ? mine.runs[mode].best : 0); };
 const infLine = () => { const x = ['infinite', 'plain'].map(going).filter(Boolean).map(g => g.cleared); return x.length ? 'Carry on: streak of ' + x.join(' or ') : 'How long can you last? Your streak is saved'; };
 socket.on('mine', m => { mine = m; if (!m.lasting) remember(); if (m.name && !store.get('ne_name')) { store.set('ne_name', m.name); if ($('name') && !$('name').value) $('name').value = m.name; } if ($('infline')) $('infline').textContent = infLine(); });
 function goAlone(mode, fresh) { $('toast').hidden = true; titled = ''; legendOpen = false; store.set('ne_alone', mode); if (fresh) store.set('ne_run_' + mode, null); socket.emit('alone', { mode, name: store.get('ne_name') || '', token, ...(fresh ? { fresh: true } : { saved: savedRun(mode) }) }); }
@@ -747,7 +747,7 @@ const legend = (mode, pay) => `<details class="legend" ${legendOpen ? 'open' : '
 document.addEventListener('toggle', e => { if (e.target.className !== 'legend') return; const now = e.target.open && !legendOpen; legendOpen = e.target.open; if (now && !e.target.closest('dialog')) scrollBy(0, e.target.getBoundingClientRect().top - document.querySelector('.tapebar').getBoundingClientRect().bottom - 4); }, true);
 const SOLOINFO = { daily: '5 puzzles, the same for everyone today. You get one go. Finish with as many points as you can.', climb: 'How far up can you get before you run out of points? You have 3 lifelines for the whole climb: an extra big card, an extra small card and a hint.' };
 function soloSheet(mode) {
-  legendOpen = false; if (going(mode)) return goingSheet(mode);
+  legendOpen = false; if (going(mode)) return mode === 'daily' ? goAlone(mode) : goingSheet(mode);
   openDialog(`<h2>${SOLO[mode]}</h2><p style="margin-bottom:10px">${SOLOINFO[mode]}</p>${legend(mode)}`, `<button class="btn tape" data-do="gosolo" data-solo="${mode}">Start</button>`);
 }
 // Infinite mode comes in two versions, each with its own streak and leaderboard.
