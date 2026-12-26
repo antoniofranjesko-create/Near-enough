@@ -12,6 +12,12 @@ for (const [d, cards, bonus, price, want] of [[0, 5, 0, 0, 25], [0, 3, 0, 0, 31]
 ok(C.soloPoints(S.R, null, 5, 3).total === -28);
 // the points shown on the page are the ones the server uses
 { const pay = eval('(' + /const PAY = (\{[^}]*\})/.exec(require('fs').readFileSync(path.join(__dirname, '../public/index.html'), 'utf8'))[1] + ')'); for (const k in pay) assert.deepEqual(pay[k], S.R[k], k); n++; ok(Object.keys(pay).length === 6 && S.R.priceEvery === 1 && S.R.levelPrice === 3); }
+// lifelines: the same extra card every time, once per run, never in the daily puzzles, and a run that used them can be played again
+{ const seed = 'run:' + 'c'.repeat(18), p = S.puzzle(seed, 1), q = S.extend(seed, p, ['big', 'small']); ok(q.hand.length === 7 && q.hand[5].v >= 10 && q.hand[6].v < 10 && p.hand.length === 5); assert.deepEqual(S.extend(seed, p, ['big', 'small']), q); ok(S.best(q).points >= S.best(p).points);
+  const t = { op: '+', l: { n: [q.hand[5].id] }, r: { n: [q.hand[6].id] } }, r = S.replay(seed, [{ t, ms: 900, x: ['small', 'big', 'hint'] }]); ok(r && r.rows[0].sub.value === q.hand[5].v + q.hand[6].v && r.lines.hint === 1);
+  ok(S.replay(seed, [{ t, ms: 900 }]) === null && S.replay(seed, [{ t, ms: 900, x: ['big', 'small', 'big'] }]) === null && S.replay(seed, [{ t: null, ms: 9, x: ['peek'] }]) === null && S.replay('daily:2027-01-01', [{ t: null, ms: 9, x: ['hint'] }]) === null); }
+// a hint leads to an exact answer from a fresh hand
+for (let i = 1; i <= 40; i++) { const p = S.puzzle('run:' + 'd'.repeat(18), i), h = C.hint(p.hand.map(c => ({ tree: { n: [c.id] }, ids: [c.id], value: c.v })), p.hand, p.targets, p.card.mods); ok(h && h.dist === 0 && h.a !== h.b); }
 // a bonus round marks one card, the same one for everyone, and pays for using it
 { let seen = 0; for (let d = 0; d < 60; d++) for (const i of [3, 5]) { const p = S.puzzle('daily:b' + d, i); if (p.card.id !== 'bonus') continue; seen++; const x = S.check(p, { n: [p.bonus] }), y = S.check(p, { n: [p.hand.find(c => c.id !== p.bonus).id] }); ok(x.sub.bonus && !y.sub.bonus); } ok(seen > 5, 'bonus rounds turn up'); }
 // the best answer really is the best: compare with every answer the solver knows for each set of cards

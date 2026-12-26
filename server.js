@@ -2,7 +2,7 @@
 'use strict';
 const express = require('express'), http = require('http'), path = require('path'), crypto = require('crypto');
 const { Server } = require('socket.io');
-const G = require('./game/engine'), B = require('./game/bots'), S = require('./game/solo'), boards = require('./game/boards'), cfg = G.cfg;
+const G = require('./game/engine'), B = require('./game/bots'), S = require('./game/solo'), C = require('./game/core'), boards = require('./game/boards'), cfg = G.cfg;
 const VERSION = require('./package.json').version;
 
 const app = express(), server = http.createServer(app);
@@ -41,12 +41,13 @@ function view(room, seat) {
     big: g.big, choice: me.choice, sat: me.sat, maxBet: g.maxBet, first: g.first, order: G.order(g).map(p => p.id),
     mode: g.mode, points: G.pointsFor(g.players.length), lastTimes: g.mode === 'points' && g.round === g.rounds ? cfg.lastRoundTimes : 1, claim: me.claim,
     mystery: { id: g.mystery.id, name: g.mystery.name, blind: g.blind, rule: g.rule, mods: g.mystery.mods },
-    targets: hidden ? null : g.targets, suit: hidden ? null : g.suit, shared: g.shared && mine(g.shared), feedAt: seat.fed || 0, feed: g.feed.slice(seat.fed || 0),
+    targets: hidden ? null : g.targets, suit: hidden || g.mode === 'points' ? null : g.suit, shared: g.shared && mine(g.shared), feedAt: seat.fed || 0, feed: g.feed.slice(seat.fed || 0),
     left: room.deadline ? Math.max(0, room.deadline - Date.now()) : null, total: room.total || null,
     dealer: g.players[g.dealer].id, bid: g.bid, lateDue: !!g.lateDue, ready: room.ready.has(seat.id),
-    players: g.players.map(p => { const s = room.seats.find(x => x.id === p.id); return { id: p.id, name: p.name, bot: p.bot, chips: G.score(g, p), folded: p.folded, put: p.put, paid: p.paid, sat: p.sat, last: p.last, backed: p.backed || null, passedBid: !!p.passedBid, online: p.bot || !!(s && s.socket) }; }),
+    players: g.players.map(p => { const s = room.seats.find(x => x.id === p.id); return { id: p.id, name: p.name, bot: p.bot, chips: G.score(g, p), folded: p.folded, put: p.put, paid: p.paid, sat: p.sat, last: p.last, backed: p.backed || null, passedBid: !!p.passedBid, has: g.mode === 'points' && g.phase === 'solve' ? !!p.sub : undefined, online: p.bot || !!(s && s.socket) }; }),
     hand: me.hand.map(mine), handSize: cfg.firstDeal + cfg.secondDeal, got: me.got || null, folded: me.folded, solver: G.solvers(g).includes(me),
     sub: me.sub && { text: me.sub.text, value: me.sub.value, distance: me.sub.key[0], cards: me.sub.used.length, auto: !!me.sub.auto }, done: me.done,
+    lines: g.mode === 'points' ? Object.fromEntries(cfg.lifelines.points.map(k => [k, me.lines[k] || 0])) : null, peek: peekAt(g, me),
     options: (g.phase === 'bet' || g.phase === 'bet2') && g.turn === me.id ? G.betOptions(g, me) : [], raiseMax: (g.phase === 'bet' || g.phase === 'bet2') && g.turn === me.id ? G.raiseMax(g, me) : 0,
     bidMax: g.phase === 'auction' ? G.bidMax(g) : null, passed: !!me.passId,
     result: showing ? g.result : null, champions: g.champions || null, boosted: !showing && G.boosted(g, me), over: g.phase === 'over',
@@ -56,7 +57,14 @@ function view(room, seat) {
   seat.fed = g.feed.length;
   return v;
 }
-function sendRoom(room) { for (const s of humans(room)) s.socket.emit('room', { code: room.code, you: s.id, started: !!room.game, version: VERSION, players: room.seats.map(x => ({ id: x.id, name: x.name, bot: x.bot, online: x.bot || !!x.socket })), min: cfg.minPlayers, max: cfg.maxPlayers, maxBet: room.maxBet, maxBets: cfg.maxBets, mode: room.mode, points: G.pointsFor(room.seats.length), lastTimes: cfg.lastRoundTimes, rounds: cfg.rounds }); }
+// A peek shows the number a rival has now and the cards in it, but not the sum. Only the player who used the lifeline gets it.
+function peekAt(g, me) {
+  const left = me.peek && g.phase === 'solve' ? me.peek.until - Date.now() : 0; if (left <= 0) return null;
+  const q = G.byId(g, me.peek.id), e = q.sub ? { ok: true, value: q.sub.value, used: q.sub.used } : q.draft ? C.evaluate(q.draft, G.holding(g, q), G.mods(g)) : { ok: false };
+  return { id: q.id, left, now: e.ok ? { value: e.value, used: e.used.map(c => ({ v: c.v, s: c.s })), sent: !!q.sub } : null };
+}
+function showPeekers(room, id) { for (const s of humans(room)) { const p = G.byId(room.game, s.id); if (p.peek && p.peek.id === id && p.peek.until > Date.now()) s.socket.emit('state', view(room, s)); } }
+function sendRoom(room) { for (const s of humans(room)) s.socket.emit('room', { code: room.code, you: s.id, started: !!room.game, version: VERSION, players: room.seats.map(x => ({ id: x.id, name: x.name, bot: x.bot, online: x.bot || !!x.socket })), min: cfg.minPlayers, max: cfg.maxPlayers, maxBet: room.maxBet, maxBets: cfg.maxBets, mode: room.mode, points: G.pointsFor(room.seats.length), lastTimes: cfg.lastRoundTimes, rounds: room.rounds, minRounds: cfg.minRounds, maxRounds: cfg.maxRounds }); }
 function sendState(room) { for (const s of humans(room)) s.socket.emit('state', view(room, s)); }
 
 // ---------- time ----------
@@ -96,7 +104,10 @@ function botTurn(g, p) {
   else { const b = B.bet(g, p); G.bet(g, p, b.what, b.to); }
 }
 function botsChoose(g) { if (g.phase === 'intro' && g.big) for (const p of g.players) if (p.bot && p.choice === null) G.choose(g, p, B.choose(g, p)); }
-function queueBots(room) { const g = room.game; G.solvers(g).filter(p => p.bot).forEach((p, i) => later(room, wait(1500 + i * 1200), () => { if (!p.sub) B.solve(g, p); })); }
+function queueBots(room) { const g = room.game;
+  // points mode breaks ties on time, so computer players take about as long as a person would
+  if (g.mode === 'points') return G.solvers(g).filter(p => p.bot).forEach(p => later(room, Math.max(0, room.deadline - Date.now()) * ((p.sharp ? 0.2 : 0.35) + Math.random() * 0.5), () => { if (!p.sub) { B.solve(g, p); sendState(room); } }));
+  G.solvers(g).filter(p => p.bot).forEach((p, i) => later(room, wait(1500 + i * 1200), () => { if (!p.sub) B.solve(g, p); })); }
 function botsSolve(room) { const g = room.game; for (const p of G.solvers(g)) if (p.bot && !p.sub && !g.lateDue) B.solve(g, p); }
 function lateCard(room) { G.dealLate(room.game); queueBots(room); sendState(room); }
 function maybeAllDone(room) {
@@ -117,7 +128,7 @@ function addSeat(room, data, socket, bot) {
 function addBot(room) { const free = BOT_NAMES.filter(n => !room.seats.some(s => s.name === n)); addSeat(room, { name: free[crypto.randomInt(free.length)] }, null, true); }
 function start(room) {
   const forced = process.env.MYSTERY && process.env.MYSTERY.split(',');
-  room.game = G.newGame(room.seats, { mystery: forced, maxBet: room.maxBet, mode: room.mode });
+  room.game = G.newGame(room.seats, { mystery: forced, maxBet: room.maxBet, mode: room.mode, rounds: room.rounds });
   for (const s of room.seats) s.fed = 0;
   room.game.players.forEach(p => { p.sharp = Math.random() < 0.5; });
   room.stamp = null; sendRoom(room); tick(room);
@@ -128,9 +139,9 @@ function backToLobby(room) { clear(room); room.stamp = null; room.game = null; r
 // One run per player and mode. The clock is kept here, so closing the page doesn't stop it.
 const runs = new Map(), RUN_IDLE_MS = 24 * 3600000;
 const MODES = ['daily', 'run', 'climb'], modeOf = d => MODES.includes(d.mode) ? d.mode : 'run', boardOf = run => run.mode === 'daily' ? run.seed : run.mode;
-function newRun(mode, token, name, seed) { return { mode, token, name, seed: seed || (mode === 'daily' ? 'daily:' + S.today() : mode + ':' + crypto.randomBytes(9).toString('hex')), i: 0, life: S.R.start, cleared: 0, ms: 0, log: [], rows: [], phase: null, sub: null, socket: null, timer: null, used: Date.now() }; }
+function newRun(mode, token, name, seed) { return { mode, token, name, seed: seed || (mode === 'daily' ? 'daily:' + S.today() : mode + ':' + crypto.randomBytes(9).toString('hex')), i: 0, life: S.R.start, cleared: 0, ms: 0, log: [], rows: [], lines: {}, x: [], phase: null, sub: null, socket: null, timer: null, used: Date.now() }; }
 function runNext(run) {
-  run.i++; run.sub = run.draft = null; run.result = null; run.p = S.puzzle(run.seed, run.i);
+  run.i++; run.sub = run.draft = null; run.x = []; run.result = null; run.p = S.puzzle(run.seed, run.i);
   if (run.p.card.id === 'plain') runSolve(run); else { run.phase = 'intro'; run.deadline = null; }   // read the new rule before the clock starts
 }
 function runSolve(run) {
@@ -142,7 +153,7 @@ function runScore(run) {
   if (!run.sub && run.draft) { const r = S.check(run.p, run.draft); if (!r.err) run.sub = { ...r.sub, auto: true }; }   // never submitted: their nearest number counts
   const g = S.points(run.seed, run.i, run.sub), before = run.life, ms = Math.min(run.total, Math.max(500, Math.round((Date.now() - run.began) * SPEED)));
   run.life = S.after(before, g.total); run.ms += ms; if (run.life > 0) run.cleared = run.i;
-  run.log.push({ t: run.sub && run.sub.tree, ms });
+  run.log.push({ t: run.sub && run.sub.tree, ms, ...(run.x.length ? { x: run.x } : {}) });
   run.result = { ...g, before, after: run.life, sub: run.sub, best: S.best(run.p) };
   run.rows.push({ i: run.i, targets: run.p.targets, card: run.p.card.name, text: run.sub && run.sub.text, value: run.sub && run.sub.value, distance: run.sub && run.sub.distance, total: g.total });
   run.phase = 'reveal'; run.last = S.ended(run.seed, run.life, run.i); if (run.last) runRecord(run);
@@ -155,7 +166,7 @@ function runView(run) {
     version: VERSION, solo: true, mode: run.mode, key: run.seed + '/' + run.i, seed: run.seed, round: run.i, rounds: run.mode === 'daily' ? S.R.dailyPuzzles : 0, phase: run.phase, last: !!run.last,
     you: 'me', players: [{ id: 'me', name: run.name, chips: run.life, online: true }], order: ['me'], life: run.life, start: S.R.start, cleared: run.cleared, ms: run.ms, rules: S.R, bonus: hidden ? null : p.bonus, level: S.level(run.seed, run.i), price: S.price(run.seed, run.i), nextPrice: S.price(run.seed, run.i + 1), nextLevel: S.level(run.seed, run.i + 1), stopped: !!run.stopped,
     mystery: { id: c.id, name: c.name, rule: c.rule, mods: c.mods }, targets: hidden ? null : p.targets, suit: hidden ? null : p.suit, hand: hidden ? [] : p.hand, handSize: S.HAND, shared: null,
-    left: run.phase === 'solve' ? Math.max(0, run.deadline - Date.now()) : null, total: run.phase === 'solve' ? run.total : null, solver: true, done: false, ready: false, feedAt: 0, feed: [],
+    left: run.phase === 'solve' ? Math.max(0, run.deadline - Date.now()) : null, total: run.phase === 'solve' ? run.total : null, lines: run.mode === 'daily' ? null : Object.fromEntries(S.LINES(run.seed).map(k => [k, run.lines[k] || 0])), solver: true, done: false, ready: false, feedAt: 0, feed: [],
     sub: run.sub && { text: run.sub.text, value: run.sub.value, distance: run.sub.distance, cards: run.sub.cards, bonus: run.sub.bonus }, result: run.result, rows: run.phase === 'over' ? run.rows : null,
     log: run.phase === 'reveal' || run.phase === 'over' ? run.log : null, next: S.untilTomorrow(),
   };
@@ -166,9 +177,9 @@ function rebuild(mode, token, name, d) {
   if (d.v !== 3) return null;   // from before the scoring changed
   const seed = String(d.seed || ''); if (mode === 'daily' ? !/^daily:\d{4}-\d\d-\d\d$/.test(seed) || seed !== 'daily:' + S.today() : !new RegExp('^' + mode + ':[0-9a-f]{18}$').test(seed)) return null;
   const r = S.replay(seed, d.log); if (!r) return null;
-  const run = newRun(mode, token, name, seed); Object.assign(run, { i: r.rows.length, life: r.life, cleared: r.cleared, ms: r.ms, last: r.over, log: r.rows.map(x => ({ t: x.sub && x.sub.tree, ms: x.ms })) });
+  const run = newRun(mode, token, name, seed); Object.assign(run, { i: r.rows.length, life: r.life, cleared: r.cleared, ms: r.ms, last: r.over, lines: r.lines, log: r.rows.map(x => ({ t: x.sub && x.sub.tree, ms: x.ms, ...(x.x.length ? { x: x.x } : {}) })) });
   run.rows = r.rows.map(x => { const p = S.puzzle(seed, x.i); return { i: x.i, targets: p.targets, card: p.card.name, text: x.sub && x.sub.text, value: x.sub && x.sub.value, distance: x.sub && x.sub.distance, total: x.gain.total }; });
-  if (run.i) { const x = r.rows[run.i - 1]; run.p = S.puzzle(seed, run.i); run.sub = x.sub; run.phase = 'reveal'; run.result = { ...x.gain, before: run.i > 1 ? r.rows[run.i - 2].life : S.R.start, after: run.life, sub: x.sub, best: S.best(run.p) }; }
+  if (run.i) { const x = r.rows[run.i - 1]; run.p = x.p; run.sub = x.sub; run.phase = 'reveal'; run.result = { ...x.gain, before: run.i > 1 ? r.rows[run.i - 2].life : S.R.start, after: run.life, sub: x.sub, best: S.best(run.p) }; }
   if (d.stop && mode !== 'daily' && run.i && !run.last) { run.last = run.stopped = true; run.phase = 'over'; }
   if (run.last) runRecord(run);
   return run;
@@ -181,7 +192,7 @@ io.on('connection', socket => {
   const attach = (r, s) => { if (s.socket && s.socket !== socket) { s.socket.emit('replaced'); s.socket.disconnect(true); } room = r; seat = s; s.socket = socket; s.fed = 0; clearTimeout(r.emptyTimer); clearTimeout(s.dropTimer); };
   const on = (name, fn) => socket.on(name, d => { const bad = e => { console.error(name, e); fail('Something went wrong. Try that again.'); }; try { const r = fn(d && typeof d === 'object' ? d : {}); if (r && r.catch) r.catch(bad); } catch (e) { bad(e); } });
 
-  const create = d => { const r = { code: newCode(), seats: [], game: null, timers: [], ready: new Set(), maxBet: cfg.maxBet, mode: cfg.mode }; rooms[r.code] = r; attach(r, addSeat(r, d, socket)); };
+  const create = d => { const r = { code: newCode(), seats: [], game: null, timers: [], ready: new Set(), maxBet: cfg.maxBet, mode: cfg.mode, rounds: cfg.rounds }; rooms[r.code] = r; attach(r, addSeat(r, d, socket)); };
   // playing alone
   const tokenOf = d => /^[0-9a-f]{32}$/.test(d.token) ? d.token : null;
   const dropRun = () => { if (run && run.socket === socket) run.socket = null; run = null; };
@@ -211,6 +222,10 @@ io.on('connection', socket => {
   function runAct(d) {
     if (d.type === 'submit' && run.phase === 'solve') { if (d.tree === null) run.sub = null; else { const r = S.check(run.p, d.tree); if (r.err) return fail(r.err); run.sub = r.sub; } }
     else if (d.type === 'draft') { if (run.phase === 'solve') run.draft = d.tree || null; return; }
+    else if (d.type === 'life') {
+      if (run.phase !== 'solve' || !S.LINES(run.seed).includes(d.kind)) return; if (run.lines[d.kind]) return fail('You’ve used that one');
+      run.lines[d.kind] = run.i; run.x.push(d.kind); run.p = S.extend(run.seed, S.puzzle(run.seed, run.i), run.x);
+    }
     else if (d.type === 'done' && run.phase === 'solve') { if (run.sub) runScore(run); }
     else if (d.type === 'ready' && run.phase === 'intro') runSolve(run);
     else if (d.type === 'ready' && run.phase === 'reveal') { if (run.last) run.phase = 'over'; else runNext(run); }
@@ -239,6 +254,7 @@ io.on('connection', socket => {
   on('addBot', () => { if (room && !room.game && room.seats.length < cfg.maxPlayers) { addBot(room); sendRoom(room); } });
   on('maxBet', d => { if (room && !room.game && cfg.maxBets.includes(d.n)) { room.maxBet = d.n; sendRoom(room); } });
   on('mode', d => { if (room && !room.game && ['points', 'betting'].includes(d.mode)) { room.mode = d.mode; sendRoom(room); } });
+  on('rounds', d => { if (room && !room.game && Number.isInteger(d.n) && d.n >= cfg.minRounds && d.n <= cfg.maxRounds) { room.rounds = d.n; sendRoom(room); } });
   on('removeBot', d => { if (room && !room.game) { room.seats = room.seats.filter(s => !(s.bot && s.id === d.id)); sendRoom(room); } });
   on('start', () => { if (!room || room.game) return; if (room.seats.length < cfg.minPlayers) return fail('You need at least ' + cfg.minPlayers + ' players. Add a computer player.'); start(room); });
   on('again', () => { if (room && room.game && room.game.phase === 'over') backToLobby(room); });
@@ -265,7 +281,8 @@ io.on('connection', socket => {
       case 'back': err = G.back(g, p, d.id || null); break;
       case 'pass': err = G.choosePass(g, p, d.id); break;
       case 'submit': err = G.submit(g, p, d.tree); break;
-      case 'draft': G.setDraft(g, p, d.tree); return;   // private, and nothing changes for anyone
+      case 'draft': G.setDraft(g, p, d.tree); showPeekers(room, p.id); return;   // private, and nothing changes for anyone
+      case 'life': err = G.lifeline(g, p, d.kind, d.id); if (!err && d.kind === 'peek') later(room, cfg.peekSeconds * 1000 + 50, () => { if (seat && seat.socket) seat.socket.emit('state', view(room, seat)); }); break;
       case 'done': G.setDone(g, p, d.on); maybeAllDone(room); break;
       default: return;
     }

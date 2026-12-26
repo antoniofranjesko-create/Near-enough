@@ -46,6 +46,11 @@ function puzzle(seed, i) {
   }
   if (made.size > 3000) made.clear(); made.set(key, p); return p;
 }
+// Lifelines: once each per run, never in the daily puzzles. An extra card comes from the seed too, so a run can still be played again.
+const LINES = seed => isDaily(seed) ? [] : cfg.lifelines.solo;
+function extend(seed, p, kinds) {
+  const add = ['big', 'small'].filter(k => kinds.includes(k)).map(k => ({ id: 'p' + p.i + 'x' + k, ...shuffle(pack(cfg[k]), dice(seed + '/' + p.i + '/' + k))[0] })); return add.length ? { ...p, hand: p.hand.concat(add) } : p;
+}
 // Check an answer. Returns { err } or { sub }.
 function check(p, tree) {
   const m = p.card.mods, e = C.evaluate(tree, p.hand, m), err = C.finalCheck(e, m, p.targets); if (err) return { err };
@@ -57,8 +62,8 @@ const tops = new WeakMap();
 function best(p) {
   if (tops.has(p)) return tops.get(p);
   const m = p.card.mods; let top = null;
-  for (let b = 1; b < 1 << HAND; b++) {
-    const h = p.hand.filter((_, j) => b >> j & 1), n = h.length; if (n < (m.minCards || 1) || n > (m.maxCards || HAND)) continue;
+  for (let b = 1; b < 1 << p.hand.length; b++) {
+    const h = p.hand.filter((_, j) => b >> j & 1), n = h.length; if (n < (m.minCards || 1) || n > Math.min(HAND, m.maxCards || HAND)) continue;
     const x = C.best(h, p.targets, p.suit, { ...m, minCards: n, maxCards: n }); if (!x) continue;
     const a = { distance: x.key[0], cards: n, bonus: h.some(c => c.id === p.bonus) }, w = C.soloPoints(R, a, HAND, 0).worth;
     if (!top || w > top.points || w === top.points && a.distance < top.a.distance) top = { points: w, x, a };
@@ -71,19 +76,20 @@ const ended = (seed, life, done) => life <= 0 || (isDaily(seed) && done >= R.dai
 // Play a whole list of answers again: [{ t: tree or null, ms }]. Returns null if it can't be a real run.
 function replay(seed, log) {
   if (!Array.isArray(log) || log.length > (isDaily(seed) ? R.dailyPuzzles : 400)) return null;
-  let life = R.start, ms = 0, cleared = 0; const rows = [];
+  let life = R.start, ms = 0, cleared = 0; const rows = [], lines = {};
   for (let i = 1; i <= log.length; i++) {
     if (ended(seed, life, i - 1)) return null;
     const x = log[i - 1]; if (!x || typeof x !== 'object') return null;
-    const p = puzzle(seed, i), r = x.t ? check(p, x.t) : { sub: null }; if (r.err) return null;
+    const kinds = Array.isArray(x.x) ? x.x : []; for (const k of kinds) { if (lines[k] || !LINES(seed).includes(k)) return null; lines[k] = i; }
+    const p = extend(seed, puzzle(seed, i), kinds), r = x.t ? check(p, x.t) : { sub: null }; if (r.err) return null;
     const g = points(seed, i, r.sub), cap = seconds(seed, i) * 1000, t = Math.min(cap, Math.max(500, Math.round(+x.ms) || cap));
-    life = after(life, g.total); ms += t; if (life > 0) cleared = i; rows.push({ i, sub: r.sub, gain: g, life, ms: t });
+    life = after(life, g.total); ms += t; if (life > 0) cleared = i; rows.push({ i, p, x: kinds, sub: r.sub, gain: g, life, ms: t });
   }
-  return { life, ms, cleared, rows, over: ended(seed, life, log.length) };
+  return { life, ms, cleared, rows, lines, over: ended(seed, life, log.length) };
 }
 // Best first, for the boards 'daily:...', 'run' and 'climb'. Level on everything? The quicker one is ahead.
 const rank = name => name === 'climb' ? (a, b) => b.cleared - a.cleared || b.score - a.score || a.ms - b.ms : (a, b) => b.score - a.score || b.cleared - a.cleared || a.ms - b.ms;
 const today = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
 const untilTomorrow = (now = Date.now()) => 86400000 - now % 86400000;
 
-module.exports = { puzzle, check, points, best, after, ended, replay, rank, level, seconds, price, stepsFor, modeOf, isDaily, today, untilTomorrow, R, HAND };
+module.exports = { puzzle, extend, LINES, check, points, best, after, ended, replay, rank, level, seconds, price, stepsFor, modeOf, isDaily, today, untilTomorrow, R, HAND };

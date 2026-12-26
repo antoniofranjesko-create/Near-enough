@@ -66,7 +66,7 @@ for (let i = 0; i < 400; i++) {
     if (mode === 'betting') { for (const p of g.players) { assert.deepEqual([p.hand.length, bigs(p)], [3, 1]); G.choose(g, p, true); } }
     G.afterIntro(g); while (g.phase === 'bet') G.bet(g, G.byId(g, g.turn), 'check'); while (g.phase === 'callit') G.back(g, G.byId(g, g.turn), null); if (g.lateDue) G.dealLate(g);
     for (const p of g.players) { assert.deepEqual([G.holding(g, p).length, bigs(p)], [5, 2], id); n++; }
-    const ids = g.players.flatMap(p => p.hand.map(c => c.id)); assert.equal(new Set(ids).size, ids.length);
+    const ids = g.players.flatMap(p => p.hand.map(c => c.id)); assert.equal(new Set(ids).size, mode === 'points' ? g.players[0].hand.length : ids.length, 'the same cards in points mode, all different in betting');
   }
 }
 console.log('rules: ' + n + ' checks passed; slowest bot solve ' + slow + ' ms');

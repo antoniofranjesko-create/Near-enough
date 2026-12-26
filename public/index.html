@@ -152,6 +152,13 @@ h1,h2,p{margin:0}
 .legend summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;list-style:none}.legend summary::-webkit-details-marker{display:none}.legend summary::after{content:'';width:9px;height:9px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-2px,-2px)}.legend[open] summary::after{transform:rotate(-135deg) translate(-3px,-3px)}
 .legend>div{background:#fff;border-radius:10px;padding:10px 12px}dialog .legend>div{padding:4px 0}.legend p+p{margin-top:8px}
 .tile.star{position:relative;outline:4px solid var(--ink);outline-offset:-4px}.tile.star::after{content:'\2605\FE0E';position:absolute;bottom:5px;right:5px;font-size:18px;line-height:1}
+.live .life{width:auto;flex:none;min-height:38px;padding:3px 12px;font-size:15px}.live{align-items:center}
+.tiles.more .tile:not(.made){padding:3px 0;font-size:34px}
+.lifes{display:grid;gap:8px;min-width:min(72vw,330px)}.lifes .btn{display:block;text-align:left;padding:9px 14px;width:100%}.lifes b,.lifes small{display:block}.lifes small{font-weight:500;font-size:15px;line-height:1.3}
+.tip{display:flex;align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:10px;padding:8px 12px;font-weight:600;font-size:18px}.tip>b{background:var(--tape);color:var(--ink);border-radius:6px;padding:1px 9px;font-size:15px;flex:none}
+.tip .mini-card{margin-left:4px}
+.tile.hinted{outline:4px dashed var(--ink);outline-offset:-4px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor:pointer}.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}
 .steps.many{gap:3px}.seg.four .btn{padding:8px 2px;font-size:14.5px}
 .score.life{align-items:stretch}.score b.low{color:var(--H)}
 .stand{display:flex;align-items:center;gap:14px;background:var(--tape);border-radius:10px;padding:10px 14px;margin:10px 0;font-weight:600;line-height:1.3}.stand b{font:700 50px/1 var(--num)}
@@ -179,7 +186,7 @@ h1,h2,p{margin:0}
 .acts{display:flex;gap:8px}.acts .btn{flex:1}
 .deck{position:sticky;bottom:0;z-index:4;background:#DDE3EB;padding:12px 16px max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 .tiles{display:flex;flex-wrap:wrap;gap:7px;min-height:74px}
-.tile{border:2px solid transparent;border-radius:9px;background:var(--card);min-width:calc((100% - 28px)/5);height:74px;padding:3px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 1px 2px #14213d40;font:700 38px/1 var(--num)}
+.tile{border:2px solid transparent;border-radius:9px;background:var(--card);min-width:calc((100% - (var(--n,5) - 1)*7px)/var(--n,5));height:74px;padding:3px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 1px 2px #14213d40;font:700 38px/1 var(--num)}
 .tile .s{font-size:22px;line-height:1}
 .tile.sel{border-color:var(--ink);background:var(--tape);box-shadow:none}
 .tile.made{padding:3px 12px}
@@ -268,6 +275,7 @@ socket.on('state', s => {
   if (s.turn !== s.you || !old || old.turn !== s.turn || old.phase !== s.phase) raiseTo = null;
   clockEnd = s.left == null ? null : performance.now() + s.left; clockTotal = s.total;
   if (s.solo) keepRun(s);
+  if (s.peek) { peekEnd = performance.now() + s.peek.left; setTimeout(() => { if (screen === 'game' && st && st.phase === 'solve') renderDeck(); }, s.peek.left + 30); }
   if (!old || keyOf(old) !== keyOf(s)) { best = null; bidVal = null; pickId = null; }
   if (!old || old.phase !== s.phase) { pickId = null; if (s.phase === 'solve' && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(60); }
   syncTiles(); render();
@@ -339,8 +347,8 @@ function deckHtml() {
   if (st.phase === 'bet2') return st.turn === st.you ? betActs() : '';
   if (choosing) return '<div class="tiles">' + st.hand.map(c => `<button class="tile ${pickId === c.id ? 'sel' : ''}" data-pick="${c.id}" aria-pressed="${pickId === c.id}" aria-label="${cardLabel(c)}"><span class="${c.s}">${c.v}</span><span class="s ${c.s}">${GLYPH[c.s]}</span></button>`).join('') + '</div>';
   const t = ws.sel == null ? null : ws.tiles[ws.sel], m = st.mystery.mods;
-  let h = '<div class="tiles">' + ws.tiles.map((t, i) => {
-    const on = i === ws.sel ? ' sel' : '';
+  let h = `<div class="tiles ${st.hand.length > 5 ? 'more' : ''}" style="--n:${Math.max(5, st.hand.length)}">` + ws.tiles.map((t, i) => {
+    const on = (i === ws.sel ? ' sel' : '') + (hinted && hinted.ids.includes(i) && hinted.sig === tableSig() ? ' hinted' : '');
     if (t.ids.length === 1) { const c = cardOf(t.ids[0]); return `<button class="tile${on}${newCards.has(c.id) ? ' new' : ''}${st.bonus === c.id ? ' star' : ''}" data-tile="${i}" aria-pressed="${!!on}" aria-label="${cardLabel(c)}${st.shared && st.shared.id === c.id ? ', shared card' : ''}${st.bonus === c.id ? ', bonus card' : ''}"><span class="${c.s}">${c.v}</span><span class="s ${c.s}">${GLYPH[c.s]}</span></button>`; }
     return `<button class="tile made${on}" data-tile="${i}" aria-pressed="${!!on}" aria-label="${t.value}, made from ${esc(Core.text(t.tree, cards()))}"><span>${t.value}</span><span class="mini">${t.ids.map(i => { const c = cardOf(i); return `<span class="${c.s}">${c.v}${GLYPH[c.s]}${st.bonus === i ? '★' : ''}</span>`; }).join(' ')}</span></button>`;
   }).join('') + '</div>';
@@ -356,7 +364,8 @@ function deckHtml() {
     const k = Core.combo(used), d = Core.distance(t.value, st.targets); right = [solving ? '' : away(d), plural(used.length, 'card'), st.solo ? '' : Core.COMBO[k]].filter(Boolean).join(' · ');
     err = Core.finalCheck(e, m, st.targets);
   }
-  if (t || solving) h += `<div class="live"><span>${left}</span><span>${right}</span></div>`;
+  const lines = solving && st.lines, leftOver = lines && Object.values(lines).filter(x => !x).length;
+  if (t || solving) h += `<div class="live"><span>${left}</span>${lines ? `<button class="btn life" data-do="lifelines" ${leftOver ? '' : 'disabled'}>Lifelines: ${leftOver}</button>` : `<span>${right}</span>`}</div>`;
   if (betting) h += acts();
   if (solving) {
     const same = t && st.sub && Core.text(t.tree, cards()) === st.sub.text;
@@ -474,7 +483,7 @@ function stageHtml() {
       return st.passed ? '<h2>Card chosen</h2><p>Waiting for the others.</p>' : `<h2>Pass a card right</h2><p>Pick one below.</p><button class="btn go" data-do="pass" ${pickId ? '' : 'disabled'}>Pass this card</button>`;
     case 'solve':
       if (!st.solver) return `<h2>${st.bid ? who(st.bid.by) + (st.bid.by === st.you ? ' are' : ' is') + ' solving' : 'Everyone else is solving'}</h2><p>${st.bid ? 'Bid: ' + (st.bid.value ? 'within ' + st.bid.value : 'exact') + '.' : out}</p>`;
-      return `${st.bid ? `<p>You bid ${st.bid.value ? 'within ' + st.bid.value : 'exact'}.</p>` : ''}${st.lateDue ? '<p>Your last card comes with 30 seconds left.</p>' : ''}${tableTry()}${st.solverCount > 1 && st.doneCount ? `<p class="small">${st.doneCount} of ${st.solverCount} finished</p>` : ''}`;
+      return `${st.bid ? `<p>You bid ${st.bid.value ? 'within ' + st.bid.value : 'exact'}.</p>` : ''}${st.lateDue ? '<p>Your last card comes with 30 seconds left.</p>' : ''}${extras()}${tableTry()}${st.solverCount > 1 && st.doneCount ? `<p class="small">${st.doneCount} of ${st.solverCount} finished</p>` : ''}`;
     case 'reveal': return revealHtml();
     case 'over': {
       const o = st.players.slice().sort((a, b) => b.chips - a.chips), w = st.champions;
@@ -500,10 +509,10 @@ function revealHtml() {
     h += `<div class="line anim" style="height:${78 + top * 22}px" aria-hidden="true"><div class="mid"></div><span class="goalmark">Target${st.targets.length > 1 ? '' : ' ' + st.targets[0]}</span><div class="ticks"></div>${tags.map((t, i) => `<span class="mark" style="left:${t.pos}%;--from:${t.side < 0 ? 0 : 100}%;bottom:${22 + t.up * 22}px;z-index:${9 - t.up};animation-delay:${(tags.length - 1 - i) * .25}s">${who(t.x.id)}</span>`).join('')}${rows.filter(x => !shown.includes(x)).map(x => `<i class="dot" style="left:${50 + (x.value < near(x.value) ? -1 : 1) * Math.sqrt(x.distance / Math.max(max, 12)) * 38}%"></i>`).join('')}</div>`;
   }
   const more = r.rows.length > 6;   // big tables: one line each, tap for the cards
-  h += `<ol class="res ${more ? 'table' : ''}">` + r.rows.map(x => { const full = (x.none ? `<div class="a"><span>${who(x.id)}</span><span>${points && x.points ? signed(x.points) : 'No answer'}</span></div><div class="b">${handHtml(x.hand, [])}</div>` : `<div class="a"><span>${points ? `<span class="place">${x.place}</span>` : ''}${who(x.id)}</span>${points ? `<span class="gain">${signed(x.points)}</span>` : `<span>${r.wins[x.id] ? 'Wins ' + r.wins[x.id] : away(x.distance)}</span>`}</div><div class="b">${points || r.wins[x.id] ? `<b>${away(x.distance)}</b>` : ''}${x.auto ? `<span>${x.id === st.you ? 'You didn’t submit, so your nearest number counted' : 'Not submitted, nearest number counted'}</span>` : ''}<b>${esc(x.text)}${x.text === String(x.value) ? '' : ' = ' + x.value}</b><span>${handHtml(x.hand, x.used.map(c => c.id))}</span><span>${[plural(x.cards, 'card'), Core.COMBO[x.combo], x.suited ? x.suited + ' in ' + SUIT[st.suit] : ''].filter(Boolean).join(' · ')}</span></div>`) + (points && x.parts.length && (x.parts.length > 1 || x.parts[0][0] !== 'Place') ? `<div class="b"><span>${x.parts.map(p => p[0] + ' ' + signed(p[1])).join(', ')}</span></div>` : ''), cls = r.winners.includes(x.id) && !r.auctionFail ? 'win' : '', fold = more && !r.winners.includes(x.id) && x.id !== st.you, k = full.indexOf('</div>') + 6;
+  h += `<ol class="res ${more ? 'table' : ''}">` + r.rows.map(x => { const full = (x.none ? `<div class="a"><span>${who(x.id)}</span><span>${points && x.points ? signed(x.points) : 'No answer'}</span></div><div class="b">${handHtml(x.hand, [])}</div>` : `<div class="a"><span>${points ? `<span class="place">${x.place}</span>` : ''}${who(x.id)}</span>${points ? `<span class="gain">${signed(x.points)}</span>` : `<span>${r.wins[x.id] ? 'Wins ' + r.wins[x.id] : away(x.distance)}</span>`}</div><div class="b">${points || r.wins[x.id] ? `<b>${away(x.distance)}</b>` : ''}${x.auto ? `<span>${x.id === st.you ? 'You didn’t submit, so your nearest number counted' : 'Not submitted, nearest number counted'}</span>` : ''}<b>${esc(x.text)}${x.text === String(x.value) ? '' : ' = ' + x.value}</b><span>${handHtml(x.hand, x.used.map(c => c.id))}</span><span>${[plural(x.cards, 'card'), x.secs ? plural(x.secs, 'second') : '', x.lines && x.lines.length ? 'used ' + x.lines.map(k => LIFE[k][0].toLowerCase()).join(', ') : '', Core.COMBO[x.combo], x.suited ? x.suited + ' in ' + SUIT[st.suit] : ''].filter(Boolean).join(' · ')}</span></div>`) + (points && x.parts.length && (x.parts.length > 1 || x.parts[0][0] !== 'Place') ? `<div class="b"><span>${x.parts.map(p => p[0] + ' ' + signed(p[1])).join(', ')}</span></div>` : ''), cls = r.winners.includes(x.id) && !r.auctionFail ? 'win' : '', fold = more && !r.winners.includes(x.id) && x.id !== st.you, k = full.indexOf('</div>') + 6;
     return `<li class="${cls}">` + (fold ? `<details><summary>${full.slice(0, k).replace('<div class="a">', '<span class="a">').replace(/<\/div>$/, '</span>')}</summary>${full.slice(k)}</details>` : full) + '</li>'; }).join('') + '</ol>';
   if (r.notes.length) h += '<ul class="notes">' + r.notes.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>';
-  if (st.hand.length + (st.shared ? 1 : 0) === st.handSize) { if (!best) askBest(); h += `<p id="best" class="small">${bestText()}</p>`; }
+  if (st.hand.length + (st.shared ? 1 : 0) >= st.handSize) { if (!best) askBest(); h += `<p id="best" class="small">${bestText()}</p>`; }
   return h;
 }
 let worker = null;
@@ -531,15 +540,18 @@ function render() {
     <button class="link" data-do="help">How to play</button><p class="small">Games are logged for playtesting: actions, timings and the name you type.</p></main>`;
   } else if (screen === 'board') { app.innerHTML = boardScreen();
   } else if (screen === 'lobby') {
+    const held = document.activeElement && document.activeElement.id === 'rounds' ? document.activeElement.value : null;   // the slider keeps its focus while the table updates
     const link = location.origin + '/?table=' + room.code, n = room.players.length;
     app.innerHTML = `<header class="hero"><p style="margin:0">Table code</p><div class="code">${room.code}</div><p>Friends can join with this code or your link.</p><div class="ticks"></div></header>
     <main class="sheet"><button class="btn tape" data-do="share" data-link="${esc(link)}">Share the link</button>
     <h2>Players: ${n} of ${room.max}</h2><ul class="seats">${room.players.map(p => `<li><span>${esc(p.name)}${p.id === room.you ? ' (you)' : p.bot ? ' (computer)' : p.online ? '' : ' (offline)'}</span>${p.bot ? `<button class="link" data-unbot="${p.id}">Remove</button>` : ''}</li>`).join('')}</ul>
     <button class="btn" data-do="bot" ${n >= room.max ? 'disabled' : ''}>Add a computer player</button>
     <div class="field" role="group" aria-label="Game mode"><span>Game mode</span><div class="seg">${[['points', 'Points'], ['betting', 'Betting']].map(([m, t]) => `<button class="btn ${room.mode === m ? 'on' : ''}" data-mode="${m}" aria-pressed="${room.mode === m}">${t}</button>`).join('')}</div><span class="small">${room.mode === 'points' ? `With ${plural(Math.max(2, n), 'player')}, closest scores ${room.points[0]}${room.points.length > 1 ? ', then ' + room.points.slice(1).join(', ') : ' and the other scores 0'}. The last round counts double.` : 'Bet chips on your cards before you solve, like poker.' + (n > 8 ? ' Players bet one at a time, so this is slow with more than 8.' : '')}</span></div>
+    <label class="field" for="rounds"><span>Rounds: <b id="roundsn">${room.rounds}</b></span><input type="range" id="rounds" min="${room.minRounds}" max="${room.maxRounds}" step="1" value="${room.rounds}"><span class="ends"><span>${room.minRounds}</span><span>${room.maxRounds}</span></span></label>
     ${room.mode === 'betting' ? `<div class="field" role="group" aria-label="Most a player can bet each round"><span>Most a player can bet each round</span><div class="row">${room.maxBets.map(n => `<button class="btn ${room.maxBet === n ? 'tape' : ''}" style="padding:8px 6px" data-max="${n}" aria-pressed="${room.maxBet === n}">${n || 'No limit'}</button>`).join('')}</div></div>` : ''}
     <button class="btn go" data-do="start" ${n < room.min ? 'disabled' : ''}>${n < room.min ? 'Need ' + (room.min - n) + ' more to start' : 'Start the game'}</button>
     <div class="row"><button class="link" data-do="help">How to play</button><button class="link" data-do="leave">Leave table</button></div></main>`;
+    if (held !== null) { $('rounds').value = $('roundsn').textContent = held; $('rounds').focus({ preventScroll: true }); }
   } else renderGame();
 }
 function renderGame() {
@@ -548,7 +560,7 @@ function renderGame() {
   app.className = 'wrap st-' + s.phase;
   const table = ['bet', 'bet2', 'auction', 'callit'].includes(s.phase), last = feed.filter(f => f.k !== 'round').slice(-1)[0];
   put('g-top', `<div class="topline">${s.solo ? `<span>${puzzleName(s)}</span>` : `<span>Round ${s.round} of ${s.rounds}</span><button class="menu word" data-do="ranks">What wins?</button>`}<button class="menu" data-do="menu" aria-label="Menu">☰</button></div>` +
-    (end ? '' : `<div class="target${s.targets && s.targets.length > 1 ? ' twin' : ''}"><span class="lab goal"><small>${s.targets && s.targets.length > 1 ? 'Targets' : 'Target'}</small><span>${s.targets ? s.targets.join(' <span class="or">or</span> ') : '?'}</span></span>${s.solo ? `<span class="mine"><small>Points</small><b class="${s.life <= s.rules.maxLoss ? 'low' : ''}">${s.life}</b></span>` : s.targets ? `<span class="lab tie"><small>Tie-break</small><span class="suit ${s.suit}" role="img" aria-label="${SUIT[s.suit]}">${GLYPH[s.suit]}</span></span>` : '<span></span>'}<span class="lab time"><small id="clockl"></small><span class="clock" id="clock"></span></span></div>
+    (end ? '' : `<div class="target${s.targets && s.targets.length > 1 ? ' twin' : ''}"><span class="lab goal"><small>${s.targets && s.targets.length > 1 ? 'Targets' : 'Target'}</small><span>${s.targets ? s.targets.join(' <span class="or">or</span> ') : '?'}</span></span>${s.solo ? `<span class="mine"><small>Points</small><b class="${s.life <= s.rules.maxLoss ? 'low' : ''}">${s.life}</b></span>` : s.suit ? `<span class="lab tie"><small>Tie-break</small><span class="suit ${s.suit}" role="img" aria-label="${SUIT[s.suit]}">${GLYPH[s.suit]}</span></span>` : '<span></span>'}<span class="lab time"><small id="clockl"></small><span class="clock" id="clock"></span></span></div>
       ${s.mystery.id === 'plain' ? '' : `<button class="myst" data-do="myst" aria-label="Mystery card: ${esc(s.mystery.name)}. ${esc(s.mystery.rule)}"><span class="em">${EMBLEM[s.mystery.id] || '?'}</span><span><b>${esc(s.mystery.name)}.</b> ${esc(s.mystery.rule)}</span></button>`}`));
   put('g-banner', bannerHtml());
   $('g-players').className = s.solo ? 'score life' + (s.phase === 'solve' ? ' busy' : '') : table ? 'players n' + s.players.length + (s.players.length > 6 ? ' many' : '') : 'score';
@@ -654,7 +666,7 @@ function tutMake() {
 }
 function tutWin() {
   const src = st || room || {}, rounds = src.rounds || 6, pts = src.points || [5, 3, 1], n = src.players ? Math.max(2, src.players.length) : 4;
-  const level = `<p><b>Same distance?</b> Fewer cards wins, so 53 × 5 beats 255 + 10.</p><p>For other ties, tap <b>What wins?</b> at the top.</p>`;
+  const level = `<p><b>Same distance?</b> Fewer cards wins, so 53 × 5 beats 255 + 10.</p>${tut.mode === 'betting' ? '<p>For other ties, tap <b>What wins?</b> at the top.</p>' : '<p>Still level? The quicker answer wins.</p>'}`;
   if (tut.mode === 'betting') return `<h2>Closest takes the pot</h2><ol><li>You see 3 cards and the target.</li><li>Check, bet, call or fold.</li><li>If you’re still in, you get 2 more cards.</li><li>Solve, then show. Closest wins.</li></ol><p>You start with 10 chips. Most chips after ${rounds} rounds wins.</p>${level}`;
   return `<h2>Closest scores most</h2>${ptsRow(pts, n)}<p>Most points after ${rounds} rounds wins. The last round counts double.</p>${level}`;
 }
@@ -707,7 +719,7 @@ const SCORING = mode => `<div class="ladder"><span class="x"><b>+${PAY.exact}</b
 let legendOpen = false;
 const legend = mode => `<details class="legend" ${legendOpen ? 'open' : ''}><summary>How points work</summary><div>${SCORING(mode)}</div></details>`;
 document.addEventListener('toggle', e => { if (e.target.className !== 'legend') return; const now = e.target.open && !legendOpen; legendOpen = e.target.open; if (now && !e.target.closest('dialog')) scrollBy(0, e.target.getBoundingClientRect().top - document.querySelector('.tapebar').getBoundingClientRect().bottom - 4); }, true);
-const SOLOINFO = { daily: '5 puzzles, the same for everyone today. You get one go. Finish with as many points as you can.', run: 'How many points can you get before you stop?', climb: 'How far up can you get before you run out of points?' };
+const SOLOINFO = { daily: '5 puzzles, the same for everyone today. You get one go. Finish with as many points as you can.', run: 'How many points can you get before you stop? You have 3 lifelines for the whole run: an extra big card, an extra small card and a hint.', climb: 'How far up can you get before you run out of points? You have 3 lifelines for the whole climb: an extra big card, an extra small card and a hint.' };
 function soloSheet(mode) {
   legendOpen = false;
   const p = savedRun(mode), r = readJson('ne_run_' + mode) || {}; if (p && p.log.length && !r.over) return goAlone(mode);
@@ -728,10 +740,34 @@ function offBy(v) { const t = st.targets.reduce((a, b) => Math.abs(v - b) < Math
 function tableTry() {
   const m = st.mystery.mods, t = ws.sel == null || ws.op ? null : ws.tiles[ws.sel], sub = st.sub, e = t && Core.evaluate(t.tree, cards(), m), text = t && Core.text(t.tree, cards()), same = sub && t && text === sub.text;
   const box = (name, v, used, note, c) => `<div class="${c}"><span>${name}: ${v}</span><b>${offBy(v)}</b><small>${note || plural(used, 'card')}</small></div>`;
-  if (!t && !sub) return `<p>${counts() || 'Closest number wins.' + (m.moreCards ? ' If it’s a tie, more cards wins.' : ' If it’s a tie, fewer cards wins.')}</p>`;
+  if (!t && !sub) return `<p>${counts() || 'Closest number wins.' + (m.moreCards ? ' If it’s a tie, more cards wins' : ' If it’s a tie, fewer cards wins') + (st.mode === 'points' ? ', then the quicker answer.' : '.')}</p>`;
   let note = '', c = '';
   if (sub && t && !same && !Core.finalCheck(e, m, st.targets)) { const k = Core.rankKey(e.value, e.used, st.targets, st.suit, m), d = k[0] - sub.distance; note = d < 0 ? 'Closer' : d > 0 ? 'Further away' : 'Same distance, ' + plural(e.used.length, 'card'); c = d < 0 ? 'up' : ''; }
   return `<div class="tries words">${sub ? box('Submitted', sub.value, sub.cards, '', 'sub') : ''}${t && !same ? box('Your number', t.value, e.used.length, note, c) : ''}</div><p class="small">${sub ? 'You can still change it until time runs out.' : counts()}</p>`;
+}
+// ---------- lifelines ----------
+const LIFE = { big: ['Extra big card', 'A 10, 20 or 30 to add to your hand this round.'], small: ['Extra small card', 'A 1 to 5 to add to your hand this round.'], hint: ['Hint', 'Shows the best next move from where you are.'], peek: ['Peek at a player', 'See the number they have now, for 10 seconds.'] };
+let hinted = null, peekEnd = 0;
+const tableSig = () => keyOf(st) + '|' + ws.tiles.map(t => t.value + ':' + t.ids).join();
+function lifeSheet() {
+  return `<h2>Lifelines</h2><p style="margin-bottom:10px">Each one works once ${st.solo ? st.mode === 'climb' ? 'per climb' : 'per run' : 'per game'}. The clock keeps running.</p><div class="lifes">${Object.keys(st.lines).map(k => `<button class="btn" data-life="${k}" ${st.lines[k] ? 'disabled' : ''}><b>${LIFE[k][0]}</b><small>${st.lines[k] ? 'Used in ' + (st.solo ? 'puzzle ' : 'round ') + st.lines[k] : LIFE[k][1]}</small></button>`).join('')}</div>`;
+}
+function useLife(k) {
+  if (!st || st.phase !== 'solve' || !st.lines || st.lines[k]) return $('dlg').close();
+  if (k === 'peek') return openDialog(`<h2>Peek at who?</h2><div class="lifes">${st.players.filter(p => p.id !== st.you).map(p => `<button class="btn" data-peek="${p.id}"><b>${esc(p.name)}</b><small>${p.has ? 'Has submitted' : 'Nothing submitted yet'}</small></button>`).join('')}</div>`);
+  if (k === 'hint') {
+    const m = st.mystery.mods, fresh = cards().map(leaf), now = Core.hint(ws.tiles, cards(), st.targets, m), best = ws.tiles.length === fresh.length ? now : Core.hint(fresh, cards(), st.targets, m);
+    const clear = !now || best && best.dist < now.dist, h = clear ? best : now, T = clear ? fresh : ws.tiles; if (!h) return $('dlg').close();
+    if (h.submit != null) { $('dlg').close(); return toast(`${h.value} is already the best you can do. Hint not used.`); }
+    const a = T[h.a].value, b = T[h.b].value; hinted = { sig: tableSig(), clear, a, b, ids: clear ? [] : [h.a, h.b], text: h.op === '&' ? `${a} then ${b} makes ${h.value}` : `${a} ${Core.SIGN[h.op]} ${b} = ${h.value}` };
+  }
+  act('life', { kind: k }); $('dlg').close(); renderDeck();
+}
+function extras() {
+  let h = '';
+  if (hinted && hinted.sig === tableSig()) h += `<p class="tip"><b>Hint</b><span>${hinted.clear ? 'Clear, then ' : ''}${esc(hinted.text)}</span></p>`;
+  const p = st.peek; if (p && performance.now() < peekEnd) h += `<p class="tip peek"><b>${who(p.id)}</b><span>${p.now ? `${p.now.value}, ${offBy(p.now.value).replace('Exact!', 'exact')}${p.now.sent ? '' : ' (not submitted)'} ${p.now.used.map(c => mini(c)).join('')}` : 'Nothing yet'}</span></p>`;
+  return h;
 }
 function soloTry() {
   const t = ws.sel == null || ws.op ? null : ws.tiles[ws.sel], val = a => Core.soloPoints(st.rules, a, st.handSize, 0);
@@ -740,8 +776,8 @@ function soloTry() {
   let now = null, bad = '';
   if (t) { const e = Core.evaluate(t.tree, cards(), st.mystery.mods); bad = Core.finalCheck(e, st.mystery.mods, st.targets) || ''; if (!bad) now = { value: t.value, distance: Core.distance(t.value, st.targets), cards: e.used.length, bonus: e.used.some(c => c.id === st.bonus), text: Core.text(t.tree, cards()) }; }
   const sub = st.sub, a = sub && val(sub), b = now && val(now), same = sub && now && now.text === sub.text, d = a && b ? b.worth - a.worth : 0, p = same || !b ? a : b, parts = p ? why(p, same || !now ? sub : now) : [];
-  if (!sub && !now) return '<p>Get as close as you can, with as few cards as you can.</p>' + (counts() ? `<p>${counts()}</p>` : '') + legend(st.mode);
-  return `<div class="tries">${sub ? box('Submitted', sub, a, offBy(sub.value), 'sub') : ''}${now && !same ? box('Your number', now, b, !sub ? offBy(now.value) : d > 0 ? plural(d, 'point') + ' better' : d < 0 ? plural(-d, 'point') + ' worse' : 'Same points', !sub ? '' : d > 0 ? 'up' : d < 0 ? 'down' : '') : ''}</div>
+  if (!sub && !now) return extras() + '<p>Get as close as you can, with as few cards as you can.</p>' + (counts() ? `<p>${counts()}</p>` : '') + legend(st.mode);
+  return `${extras()}<div class="tries">${sub ? box('Submitted', sub, a, offBy(sub.value), 'sub') : ''}${now && !same ? box('Your number', now, b, !sub ? offBy(now.value) : d > 0 ? plural(d, 'point') + ' better' : d < 0 ? plural(-d, 'point') + ' worse' : 'Same points', !sub ? '' : d > 0 ? 'up' : d < 0 ? 'down' : '') : ''}</div>
     <p class="small">${!sub ? (parts.length > 1 ? parts.join(', ') + '. ' : '') + counts() : parts.length > 1 ? parts.join(', ') : same || !now ? 'Lock in ' + sub.value + ', or keep looking for more points.' : '&nbsp;'}</p>${legend(st.mode)}`;
 }
 function soloStage() {
@@ -795,19 +831,20 @@ function drawClock() {
 setInterval(drawClock, 250);
 
 const card = t => mini({ v: +t.slice(0, -1), s: t.slice(-1) }), cs = t => t.split(' ').map(card).join('');
-const RANKS = () => `<ol class="rank">
+const RANKS = mode => `<ol class="rank">
 <li><span class="k">1</span><div><b>Closest to the target</b><div class="ex"><span>Target 265. 264 beats 260.</span></div></div></li>
 <li><span class="k">2</span><div><b>Fewest cards</b><div class="ex"><span>${cs('5C 3D 5H')} 53 × 5</span><span><span class="beats">beats</span> ${cs('2C 5D 5H 10C')} 255 + 10</span></div></div></li>
-<li><span class="k">3</span><div><b>Best combo in the cards you used</b><div class="ex"><span>${cs('1H 2H 3H')} suited run</span><span><span class="beats">beats</span> ${cs('2S 5S 10S')} flush, 3 of a suit</span><span><span class="beats">beats</span> ${cs('1C 2D 3S')} run, 3 in a row</span><span><span class="beats">beats</span> no combo</span></div></div></li>
+${mode === 'points' ? `<li><span class="k">3</span><div><b>Quickest to submit</b><div class="ex"><span>Changing your answer resets your time.</span></div></div></li>
+<li><span class="k">4</span><div><b>Still level? Both score</b></div></li></ol>` : `<li><span class="k">3</span><div><b>Best combo in the cards you used</b><div class="ex"><span>${cs('1H 2H 3H')} suited run</span><span><span class="beats">beats</span> ${cs('2S 5S 10S')} flush, 3 of a suit</span><span><span class="beats">beats</span> ${cs('1C 2D 3S')} run, 3 in a row</span><span><span class="beats">beats</span> no combo</span></div></div></li>
 <li><span class="k">4</span><div><b>Most cards in the target’s suit</b><div class="ex"><span>Target suit <b class="S" style="display:inline">${GLYPH.S}</b></span><span>${cs('4S 1S 2D')} 2 spades</span><span><span class="beats">beats</span> ${cs('4H 1S 2D')} 1 spade</span></div></div></li>
-<li><span class="k">5</span><div><b>Still level? Both win</b></div></li></ol>`;
-const HELP = () => { const src = st && !st.solo ? st : room || {}, n = src.players ? Math.max(2, src.players.length) : 4, mode = st && !st.solo ? st.mode : room ? room.mode : 'points', P = `<h3>Points mode</h3>${ptsRow(src.points || [5, 3, 1], n)}<p style="margin-top:8px">That’s for ${n} players. More players means more places score, but last place never does.</p><p style="margin-top:8px">Most points after 6 rounds wins. The last round counts double.</p>`,
-  B = `<h3>Betting mode</h3><p>You start with 10 chips. The best answer takes the pot, and most chips after 6 rounds wins.</p><ul><li><b>Blinds.</b> In a small blind round everyone pays 1 chip. In a big blind round you pay 2 to play, or sit out for free.</li><li><b>Bet.</b> You see 3 cards (1 big, 2 small) and the target, then check, bet, call, raise or fold. Your other big and small card come after.</li><li><b>All in.</b> You win from each player only as much as you put in. The rest is a side pot.</li><li><b>No chips?</b> The bank pays your blind, so nobody is knocked out.</li></ul>`;
+<li><span class="k">5</span><div><b>Still level? Both win</b></div></li></ol>`}`;
+const HELP = () => { const src = st && !st.solo ? st : room || {}, n = src.players ? Math.max(2, src.players.length) : 4, mode = st && !st.solo ? st.mode : room ? room.mode : 'points', P = `<h3>Points mode</h3>${ptsRow(src.points || [5, 3, 1], n)}<p style="margin-top:8px">That’s for ${n} players. More players means more places score, but last place never does.</p><p style="margin-top:8px">Most points after ${src.rounds || 6} rounds wins. The last round counts double.</p><p style="margin-top:8px"><b>Lifelines.</b> While solving, you can use each of these once per game: an extra big card, an extra small card, a hint, or a 10-second peek at another player’s number.</p>`,
+  B = `<h3>Betting mode</h3><p>You start with 10 chips. The best answer takes the pot, and most chips after ${src.rounds || 6} rounds wins.</p><ul><li><b>Blinds.</b> In a small blind round everyone pays 1 chip. In a big blind round you pay 2 to play, or sit out for free.</li><li><b>Bet.</b> You see 3 cards (1 big, 2 small) and the target, then check, bet, call, raise or fold. Your other big and small card come after.</li><li><b>All in.</b> You win from each player only as much as you put in. The rest is a side pot.</li><li><b>No chips?</b> The bank pays your blind, so nobody is knocked out.</li></ul>`;
   return `<h2>How to play</h2>
 <button class="btn tape" style="width:100%;margin-bottom:12px" data-do="tut">Quick tutorial</button>
-<p>Everyone gets the same target and 5 cards: 2 big (10, 20 or 30) and 3 small (1 to 5). Get as close as you can in 90 seconds.</p>
+<p>${mode === 'points' ? 'Everyone gets the same target and the same 5 cards, and it can always be hit exactly' : 'Everyone gets the same target and their own 5 cards'}: 2 big (10, 20 or 30) and 3 small (1 to 5). Get as close as you can in 90 seconds.</p>
 <h3>Making an answer</h3><button class="btn" style="width:100%;margin:4px 0 8px" data-do="watch">Watch how it works</button><ul><li>Use as many of your 5 cards as you like, each once.</li><li>Put cards in a row to make a bigger number: 4, 1 and 1 make 411. Tap one, then the next.</li><li>Tap a sign in between to use + − × ÷. Every step must be a whole number, 1 or more.</li><li>If time runs out before you submit, your nearest number counts.</li><li>Results can go in a row too. Make 3 × 4 = 12, then tap 5 to get 125. It’s written (3 × 4) & 5.</li><li>To leave a yellow number and start another, tap it once first.</li></ul>
-<h3>What wins</h3><p>Go down the list only if players are level.</p>${RANKS()}
+<h3>What wins</h3><p>Go down the list only if players are level.</p>${RANKS(mode)}
 <h3>Mystery cards</h3><p>Each round opens with a card that changes one rule. Tap it at the top of the screen to read it again.</p>
 ${mode === 'points' ? P + B : B + P}
 <h3>On your own</h3>${SCORING()}`; };
@@ -819,8 +856,8 @@ const DO = {
   solo() { const name = nameNow(); if (name) socket.emit('solo', { name, token }); },
   join() { const name = nameNow(); if (!name) return; const code = $('code').value.trim(); if (code.length !== 4) { $('code').focus(); return toast('Table codes have 4 letters.'); } socket.emit('join', { name, code, token }); },
   help() { openDialog(HELP()); },
-  standings() { openDialog(standings()); },
-  ranks() { openDialog('<h2>What wins?</h2><p>Go down the list only if players are level.</p>' + RANKS()); },
+  standings() { openDialog(standings()); }, lifelines() { openDialog(lifeSheet()); },
+  ranks() { openDialog('<h2>What wins?</h2><p>Go down the list only if players are level.</p>' + RANKS(st.mode)); },
   feed() { openDialog('<h2>Game log</h2><div class="feed">' + feed.slice().reverse().map(feedLine).join('') + '</div>'); },
   daily() { const name = nameNow(); if (!name) return; const go = () => soloSheet('daily'); if (dailyDone()) return DO.boards(); knowsHow() ? go() : firstTry(go); },
   run() { const name = nameNow(); if (!name) return; const go = () => soloSheet('run'); knowsHow() ? go() : firstTry(go); },
@@ -848,6 +885,7 @@ const DO = {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
   if (d.do) DO[d.do](b);
+  else if (d.life) useLife(d.life); else if (d.peek) { act('life', { kind: 'peek', id: d.peek }); $('dlg').close(); }
   else if (d.tab && screen === 'board') { boardTab = d.tab; board = null; askBoard(); render(); }
   else if (d.tut !== undefined) tapTut(d.tut);
   else if (d.tile) tapTile(+d.tile); else if (d.op) tapOp(d.op);
@@ -864,6 +902,8 @@ document.addEventListener('click', e => {
   else if (d.off) { const p = st.players.find(p => p.id === d.off); openDialog(`<h2>${esc(p.name)} is offline</h2><p>They keep their seat and can come back. If they’re not coming back, a computer player can take over.</p><button class="btn" data-botify="${p.id}">Hand the seat to the computer</button>`); }
   else if (d.botify) { socket.emit('botify', { id: d.botify }); $('dlg').close(); }
 });
+document.addEventListener('input', e => { if (e.target.id === 'rounds') $('roundsn').textContent = e.target.value; });
+document.addEventListener('change', e => { if (e.target.id === 'rounds') socket.emit('rounds', { n: +e.target.value }); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'code') DO.join(); });
 render();
 </script>

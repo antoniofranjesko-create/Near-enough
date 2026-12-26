@@ -70,10 +70,15 @@ function solve(g, p) {
   }
   if (r) G.submit(g, p, r.tree);
 }
+function rival(g, p) {
+  const at = n => { const r = C.best(G.holding(g, p), g.targets, g.suit, G.mods(g), sums(g, n)); return !r ? 0 : [1, 0.5, 0][Math.sign(C.cmp(p.sub.key.slice(0, 2), r.key.slice(0, 2)) * -1) + 1]; };   // level: whoever was quicker
+  return 0.1 + 0.4 * at(1) + 0.4 * at(2);
+}
 // Chance of at most top - 1 rivals doing better. Worth saying yes above lose / (win + lose), about 40%.
+// In points mode everyone has the same cards, so the question is how often a rival finds something better.
 function claim(g, p) {
   if (!p.sub) return false;
-  const { top } = G.mods(g).claim, n = g.players.length - 1, lose = 1 - strength(g, p, 30).win; let c = 1, sum = 0;
+  const { top } = G.mods(g).claim, n = g.players.length - 1, lose = g.mode === 'points' ? rival(g, p) : 1 - strength(g, p, 30).win; let c = 1, sum = 0;
   for (let k = 0; k < top; k++) { sum += c * Math.pow(lose, k) * Math.pow(1 - lose, n - k); c = c * (n - k) / (k + 1); }
   return sum > 0.45;
 }

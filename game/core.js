@@ -206,6 +206,27 @@
     };
   }
 
+  // The best next move for someone part of the way there. tiles = [{ tree, ids, value }], as they lie on the table.
+  // Returns { a, op, b, value } with a and b as places in tiles, or { submit: place } when one tile is already the best they can do. dist says how close it leads.
+  function hint(tiles, cards, targets, mods) {
+    mods = mods || {}; const plain = tiles.every(t => t.ids.length === 1), min = mods.minCards || 1, max = Math.min(mods.maxCards || 5, 5), keep = [tables, tops, lists].map(m => plain ? null : new Map(m));
+    const info = tiles.map(t => evaluate(t.tree, cards, {})); let win = null;
+    try {
+      for (let mask = 1; mask < 1 << tiles.length; mask++) {
+        const at = tiles.map((_, i) => i).filter(i => mask >> i & 1), n = at.reduce((s, i) => s + tiles[i].ids.length, 0); if (n < min || n > max) continue;
+        const o = { ops: mods.ops ? 'as' : 'all', noJoin: !!mods.noJoin, needJoin: !!mods.needJoin && !at.some(i => info[i].joins), needOp: !!mods.needOp && !at.some(i => info[i].ops), maxOps: 9 };
+        const vals = at.map(i => tiles[i].value).sort((x, y) => x - y); if (vals.some(v => v > 1e6)) continue; const f = full(vals, o); if (!f.length) continue;
+        for (const t of targets) { const v = nearest(f, t, mods.under); if (v === undefined) continue; const k = [Math.abs(v - t), (mods.moreCards ? -1 : 1) * n, at.length]; if (!win || cmp(k, win.k) < 0) win = { k, v, at, vals, o }; }
+      }
+      if (!win) return null; const dist = win.k[0]; if (win.at.length === 1) return { submit: win.at[0], value: win.v, dist };
+      const t = top(win.vals, win.o); let f = -1; for (let i = 0; i < 4; i++) if (fits(i, win.o) && t[win.v * 4 + i] !== NONE && (f < 0 || t[win.v * 4 + i] < t[win.v * 4 + f])) f = i;
+      let x = how(win.vals, win.v, f, t[win.v * 4 + f], win.o); const single = y => y.n && y.n.length === 1;
+      while (!x.n && !(single(x.l) && single(x.r))) x = single(x.l) || x.l.n && x.l.n.length < 2 ? x.r : x.l;
+      const [p, op, q] = x.n ? [x.n[0], '&', x.n[1]] : [x.l.n[0], x.op, x.r.n[0]], a = win.at.find(i => tiles[i].value === p), b = win.at.find(i => i !== a && tiles[i].value === q);
+      return { a, op, b, value: calc(op, p, q).v, dist };
+    } finally { [tables, tops, lists].forEach((m, i) => { if (keep[i]) { m.clear(); for (const [k, v] of keep[i]) m.set(k, v); } }); }   // odd numbers would fill the memory for good
+  }
+
   // Playing alone: what an answer is worth. r = the solo settings; a = { distance, cards, bonus } or null for no answer.
   function soloPoints(r, a, hand, price) {
     const d = a ? a.distance : null, close = d !== null && d <= r.near.length;
@@ -213,5 +234,5 @@
     return { hit, spare, bonus, price: price || 0, worth: hit + spare + bonus, total: hit + spare + bonus - (price || 0) };
   }
 
-  return { soloPoints, calc, evaluate, finalCheck, combo, COMBO, distance, rankKey, cmp, text, lastCard, best, SIGN };
+  return { soloPoints, calc, evaluate, finalCheck, combo, COMBO, distance, rankKey, cmp, text, lastCard, best, hint, SIGN };
 });

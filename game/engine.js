@@ -47,8 +47,8 @@ function scaled(card, n) {
 
 function newGame(seats, opts) {
   const g = {
-    players: seats.map(s => ({ id: s.id, name: s.name, bot: !!s.bot, chips: cfg.startingChips, points: 0, hand: [], folded: false, put: 0 })), mode: (opts && opts.mode) || cfg.mode,
-    maxBet: opts && opts.maxBet != null ? opts.maxBet : cfg.maxBet, round: 0, rounds: cfg.rounds, dealer: rint(seats.length), carry: 0, pot: 0, bank: 0,
+    players: seats.map(s => ({ id: s.id, name: s.name, bot: !!s.bot, chips: cfg.startingChips, points: 0, hand: [], folded: false, put: 0, lines: {} })), mode: (opts && opts.mode) || cfg.mode,
+    maxBet: opts && opts.maxBet != null ? opts.maxBet : cfg.maxBet, round: 0, rounds: Math.max(cfg.minRounds, Math.min(cfg.maxRounds, Math.round(+(opts && opts.rounds)) || cfg.rounds)), dealer: rint(seats.length), carry: 0, pot: 0, bank: 0,
     mysteryDeck: (opts && opts.mystery) ? opts.mystery.map(id => cfg.mystery.find(m => m.id === id)) : mysteryDeck((opts && opts.mode) || cfg.mode, seats.length),
     feed: [], records: [], phase: 'new', result: null,
   };
@@ -65,11 +65,11 @@ const say = (g, t, more) => { g.feed.push(Object.assign({ r: g.round, p: g.phase
 const order = g => g.players.map((_, i) => g.players[(g.dealer + 1 + i) % N(g)]);
 // every card a player may use, the shared card included
 const holding = (g, p) => g.shared ? p.hand.concat(g.shared) : p.hand;
-const deal = (g, p, n) => { for (let i = 0; i < n; i++) p.hand.push(g.decks[cfg.dealOrder[p.hand.length]].pop()); };
+const deal = (g, p, n) => { for (let i = 0; i < n; i++) p.hand.push(g.common ? { ...g.common[p.dealt++] } : g.decks[cfg.dealOrder[p.hand.length]].pop()); };
 
 function startRound(g) {
   g.round++; g.dealer = (g.dealer + 1) % N(g);
-  g.decks = freshDecks(N(g)); g.mystery = scaled(g.mysteryDeck[(g.round - 1) % g.mysteryDeck.length], N(g));
+  g.decks = freshDecks(g.mode === 'points' ? 1 : N(g)); g.common = null; g.extra = {}; g.mystery = scaled(g.mysteryDeck[(g.round - 1) % g.mysteryDeck.length], N(g));
   g.shared = null; g.result = null; g.bid = null; g.turn = null; g.secondDone = false;
   g.pot = g.carry; g.carry = 0;
   const m = mods(g);
@@ -79,17 +79,23 @@ function startRound(g) {
   g.rule = !betting && g.mystery.pointsRule || g.mystery.rule;
   g.rec = { round: g.round, mystery: g.mystery.name, mode: g.mode, blind: betting ? g.blind : undefined, bets: [], submissions: [] };
   for (const p of g.players) {
-    Object.assign(p, { hand: [], folded: false, put: 0, acted: false, sub: null, done: false, passId: null, backed: undefined, passedBid: false, paid: 0, choice: null, sat: false, last: null, raised: false, claim: null });
+    Object.assign(p, { hand: [], folded: false, put: 0, acted: false, sub: null, done: false, passId: null, peek: null, dealt: 0, backed: undefined, passedBid: false, paid: 0, choice: null, sat: false, last: null, raised: false, claim: null });
     if (!betting) continue;                // points mode: cards and target stay hidden until everyone is ready
     if (!g.big) payBlind(g, p);
     deal(g, p, cfg.firstDeal);
   }
-  const max = m.targetMax || cfg.targetMax, T = [cfg.targetMin + rint(max - cfg.targetMin + 1)];
-  while (T.length < (m.targets || 1)) { const t = cfg.targetMin + rint(max - cfg.targetMin + 1); if (!T.includes(t)) T.push(t); }
-  g.targets = T; g.suit = cfg.suits[rint(4)];
-  g.rec.targets = T; g.rec.suit = g.suit;
+  const max = m.tableMax || m.targetMax || cfg.targetMax, targets = () => { const T = []; while (T.length < (m.targets || 1)) { const t = cfg.targetMin + rint(max - cfg.targetMin + 1); if (!T.includes(t)) T.push(t); } return T; };
+  let T = targets(); g.suit = cfg.suits[rint(4)];
+  // Points mode: everyone gets the same 5 cards, dealt again until the target can be hit exactly, but not with only 1 or 2 cards.
+  if (!betting) for (let go = 0; go < 500; go++) {
+    if (go) { g.decks = freshDecks(1); T = targets(); }
+    g.common = cfg.dealOrder.map((k, i) => ({ ...g.decks[k].pop(), id: 'r' + g.round + 'c' + i }));
+    const b = C.best(g.common, T, g.suit, m); if (b && !b.key[0] && b.used.length > 2) break;
+  }
+  g.targets = T;
+  g.rec.targets = T; if (betting) g.rec.suit = g.suit;
   g.phase = 'intro';
-  g.targetText = 'Target ' + g.targets.join(' or ') + ' ' + { S: '♠', H: '♥', D: '♦', C: '♣' }[g.suit] + '.';
+  g.targetText = 'Target ' + g.targets.join(' or ') + (betting ? ' ' + { S: '♠', H: '♥', D: '♦', C: '♣' }[g.suit] : '') + '.';
   say(g, 'Round ' + g.round + ': ' + g.mystery.name + '.' + (!betting ? (lastDouble(g) > 1 ? ' Last round: points count ' + (lastDouble(g) === 2 ? 'double.' : lastDouble(g) + ' times.') : '')
     : (g.big ? ' Big blind: ' + chips(g.blind) + ' to play.' : ' Small blind: everyone pays ' + chips(g.blind) + '.') + ' ' + g.targetText), { k: 'round' });
 }
@@ -261,17 +267,28 @@ function submit(g, p, tree) {
   if (tree === null) { p.sub = null; return null; }
   const cards = holding(g, p), e = C.evaluate(tree, cards, mods(g)), err = C.finalCheck(e, mods(g), g.targets);
   if (err) return err;
-  p.sub = { tree, value: e.value, used: e.used, text: C.text(tree, cards), last: C.lastCard(tree), key: C.rankKey(e.value, e.used, g.targets, g.suit, mods(g)) };
+  const key = C.rankKey(e.value, e.used, g.targets, g.suit, mods(g)), text = C.text(tree, cards), at = p.sub && p.sub.text === text ? p.sub.at : Date.now() - g.solveStart;
+  p.sub = { tree, value: e.value, used: e.used, text, at, last: C.lastCard(tree), key: g.mode === 'points' ? key.slice(0, 2).concat(at) : key };   // same cards for everyone, so the quicker answer breaks a tie
   g.rec.submissions.push({ player: p.name, bot: p.bot, answer: p.sub.text, value: e.value, distance: p.sub.key[0], cards: e.used.length, seconds: Math.round((Date.now() - g.solveStart) / 100) / 10 });
   return null;
 }
 // The nearest number on a player's screen. It only counts if time runs out and they never submitted.
 function setDraft(g, p, tree) { if (g.phase === 'solve' && solvers(g).includes(p)) p.draft = tree || null; }
+// Points mode: one of each kind per player per game. The extra cards are the same for whoever takes one in that round.
+function lifeline(g, p, kind, id) {
+  if (g.mode !== 'points' || g.phase !== 'solve') return 'You can use that while solving';
+  if (!cfg.lifelines.points.includes(kind)) return 'No such lifeline';
+  if (p.lines[kind]) return 'You’ve used that one';
+  if (kind === 'peek') { const q = byId(g, id); if (!q || q === p) return 'Pick another player'; p.peek = { id, until: Date.now() + cfg.peekSeconds * 1000 }; }
+  if (kind === 'big' || kind === 'small') { g.extra[kind] = g.extra[kind] || { ...g.decks[kind].pop(), id: 'r' + g.round + 'x' + kind }; p.hand.push({ ...g.extra[kind] }); p.done = false; }
+  p.lines[kind] = g.round; (g.rec.lifelines = g.rec.lifelines || []).push({ player: p.name, kind, seconds: Math.round((Date.now() - g.solveStart) / 100) / 10 });
+  say(g, p.name + ' uses a lifeline: ' + { big: 'an extra big card', small: 'an extra small card', hint: 'a hint', peek: 'a peek' }[kind] + '.'); return null;
+}
 function setDone(g, p, on) { if (g.phase === 'solve' && solvers(g).includes(p) && !g.lateDue) p.done = !!on; }
 function endSolve(g) {
   if (g.phase !== 'solve') return;
   if (g.lateDue) dealLate(g);
-  for (const p of solvers(g)) if (!p.sub && p.draft && !submit(g, p, p.draft)) p.sub.auto = true;
+  for (const p of solvers(g)) if (!p.sub && p.draft && !submit(g, p, p.draft)) { p.sub.auto = true; if (g.mode === 'points') p.sub.key[2] = p.sub.at = solveSeconds(g) * 1000; }
   if (mods(g).secondBet && !g.secondDone) { g.secondDone = true; say(g, 'Answers are locked. One more round of betting.'); startBetting(g, 'bet2'); }
   else if (mods(g).claim) { g.phase = 'claim'; say(g, 'Answers are locked. Who thinks they’re ' + (mods(g).claim.top > 1 ? 'in the top ' + mods(g).claim.top : 'closest') + '?'); }
   else reveal(g);
@@ -283,7 +300,7 @@ function claim(g, p, yes) {
 
 // ---------- reveal ----------
 const TIER = ['Closest to the target', 'Tied on distance, won with fewer cards', 'Tied on distance and cards, won with a better combo', 'Tied on distance, cards and combo, won with more cards of the tie-break suit'];
-const decidedBy = (g, i) => i === 1 && mods(g).moreCards ? 'Tied on distance, won with more cards' : TIER[i];
+const decidedBy = (g, i) => i === 2 && g.mode === 'points' ? 'Tied on distance and cards, won by being quicker' : i === 1 && mods(g).moreCards ? 'Tied on distance, won with more cards' : TIER[i];
 function share(g, ids, amount) {         // equal split; odd chips carry on, or go left of the dealer in the last round
   const each = Math.floor(amount / ids.length), got = new Map(ids.map(id => [id, each])); let odd = amount - each * ids.length;
   if (g.round < g.rounds) g.carry += odd;
@@ -307,9 +324,10 @@ function sidePots(g, good) {
   });
   return pots;
 }
+const used = (g, p) => Object.keys(p.lines).filter(k => p.lines[k] === g.round);
 const showRow = (g, p) => p.sub
-  ? { id: p.id, hand: holding(g, p), text: p.sub.text, value: p.sub.value, auto: !!p.sub.auto, used: p.sub.used, distance: p.sub.key[0], cards: p.sub.used.length, combo: C.combo(p.sub.used), suited: -p.sub.key[3] }
-  : { id: p.id, none: true, hand: holding(g, p) };
+  ? { id: p.id, hand: holding(g, p), text: p.sub.text, value: p.sub.value, auto: !!p.sub.auto, used: p.sub.used, distance: p.sub.key[0], cards: p.sub.used.length, combo: g.mode === 'points' ? 0 : C.combo(p.sub.used), suited: g.mode === 'points' ? 0 : -p.sub.key[3], secs: g.mode === 'points' && !p.sub.auto ? Math.max(1, Math.round(p.sub.at / 1000)) : undefined, lines: used(g, p) }
+  : { id: p.id, none: true, hand: holding(g, p), lines: used(g, p) };
 const sayRow = (g, r, more) => say(g, byId(g, r.id).name + (r.none ? ' has no answer.' : ': ' + r.text + (r.text === String(r.value) ? '' : ' = ' + r.value) + ', ' + (r.distance ? r.distance + ' away' : 'exact') + '. ' + r.cards + (r.cards === 1 ? ' card' : ' cards') + (r.combo ? ', ' + C.COMBO[r.combo].toLowerCase() : '') + '.') + (more || ''), { k: 'show', hand: r.hand, used: r.none ? [] : r.used.map(c => c.id) });
 
 // Underdog: is this player in the bottom half (or last) as things stand? Never anyone who shares the lead.
@@ -427,4 +445,4 @@ function timeUp(g) {
   else if (g.phase === 'claim') reveal(g);
 }
 
-module.exports = { newGame, setDraft, scaled, boosted, pointsFor, cardList, isBig, score, claim, mysteryDeck, order, say, choose, raiseMax, byId, live, holding, solvers, mods, betOptions, bidMax, solveSeconds, afterIntro, bet, bid, back, choosePass, submit, setDone, dealLate, endSolve, next, timeUp, cfg };
+module.exports = { newGame, lifeline, setDraft, scaled, boosted, pointsFor, cardList, isBig, score, claim, mysteryDeck, order, say, choose, raiseMax, byId, live, holding, solvers, mods, betOptions, bidMax, solveSeconds, afterIntro, bet, bid, back, choosePass, submit, setDone, dealLate, endSolve, next, timeUp, cfg };

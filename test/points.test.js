@@ -1,6 +1,6 @@
 // Points mode: the points for each table size, then every mystery card that changes the scoring.
 'use strict';
-const assert = require('assert'), G = require('../game/engine'); let n = 0;
+const assert = require('assert'), G = require('../game/engine'), C = require('../game/core'); let n = 0;
 // answers: [distance, cards] or null; o.combo gives player 0 a flush; o.claims; o.before = points so far
 function round(id, answers, o) {
   o = o || {}; const g = G.newGame(answers.map((_, i) => ({ id: 'p' + i, name: 'P' + i })), { mode: 'points', mystery: [id, 'max3', 'max3', 'max3', 'max3', id] });
@@ -43,6 +43,22 @@ for (const mode of ['points', 'betting']) {
   G.setDraft(g, a, one(a)); G.setDraft(g, b, one(b)); assert(!G.submit(g, b, { n: [b.hand[1].id] })); G.setDraft(g, c, all(c)); G.endSolve(g);
   assert(a.sub.auto && a.sub.value === a.hand[0].v); assert(!b.sub.auto && b.sub.value === b.hand[1].v); assert(!c.sub && !d.sub); n += 4;
 }
+// the same 5 cards for everyone, and the target can always be hit exactly, with every mystery card
+for (let i = 0; i < 400; i++) {
+  const g = G.newGame(['a', 'b', 'c'].map(id => ({ id, name: id })), { mode: 'points', rounds: 12 }); assert.equal(g.rounds, 12);
+  g.mystery = g.mysteryDeck[i % g.mysteryDeck.length]; g.mysteryDeck = Array(13).fill(g.mystery); g.phase = 'reveal'; G.next(g); G.afterIntro(g); if (g.lateDue) { assert(g.players.every(p => p.hand.length === 4)); G.dealLate(g); }
+  const [a, b] = g.players, m = G.mods(g), r = C.best(a.hand, g.targets, null, m); assert(a.hand.length === 5 && r.key[0] === 0 && r.used.length > 2, g.mystery.id); assert.deepEqual(a.hand, b.hand); if (g.mystery.id === 'max3') assert(g.targets[0] <= 200); n++;
+}
+// ties go to fewer cards, then the quicker answer; sending the same answer again keeps its time, a number that was never submitted counts as slowest
+{ const g = G.newGame(['a', 'b', 'c'].map(id => ({ id, name: id })), { mode: 'points', mystery: Array(6).fill('quick') }); G.afterIntro(g); const [a, b, c] = g.players, t = C.best(a.hand, g.targets, null, {}).tree, one = { n: [a.hand[0].id] };
+  g.solveStart = Date.now() - 9000; G.submit(g, b, t); g.solveStart = Date.now() - 12000; G.submit(g, a, t); G.submit(g, b, t); G.setDraft(g, c, t); G.endSolve(g);
+  assert.deepEqual(g.result.rows.map(r => [r.id, r.place]), [['b', 1], ['a', 2], ['c', 3]]); assert(/quicker/.test(g.result.decided)); assert(g.result.rows[0].secs === 9 && g.result.rows[2].secs === undefined); n += 3; }
+// lifelines: once each per game, the same extra card for whoever takes one, points mode only
+{ const g = G.newGame(['a', 'b', 'c'].map(id => ({ id, name: id })), { mode: 'points', mystery: Array(6).fill('max3') }), [a, b] = g.players; assert(G.lifeline(g, a, 'big')); G.afterIntro(g);
+  assert(!G.lifeline(g, a, 'big') && !G.lifeline(g, b, 'big') && !G.lifeline(g, a, 'small')); assert(a.hand.length === 7 && b.hand.length === 6 && a.hand[5].v >= 10 && a.hand[6].v < 10); assert.deepEqual(a.hand[5], b.hand[5]); assert(G.lifeline(g, a, 'big')); assert(G.lifeline(g, a, 'peek', 'a') && !G.lifeline(g, a, 'peek', 'b') && a.peek.id === 'b');
+  assert(!G.submit(g, a, { n: [a.hand[5].id] })); G.endSolve(g); assert(g.result.rows.find(r => r.id === 'a').lines.length === 3); G.next(g); G.afterIntro(g); assert(a.hand.length === 5 && !a.peek && G.lifeline(g, a, 'small') && !G.lifeline(g, a, 'hint')); n += 8;
+  const h = G.newGame(['a', 'b'].map(id => ({ id, name: id })), { mode: 'betting', mystery: Array(6).fill('max3') }); for (let i = 0; i < 40 && h.phase !== 'solve'; i++) G.timeUp(h); assert(G.lifeline(h, h.players[0], 'hint')); n++; }
+for (const [ask, want] of [[undefined, 6], [3, 3], [12, 12], [99, 12], ['x', 6], [1, 3]]) { assert.equal(G.newGame([{ id: 'a' }, { id: 'b' }], { rounds: ask }).rounds, want); n++; }
 // the big deck is doubled when it would run out, and nobody's cards ever repeat
 for (const [k, want] of [[2, 64], [8, 64], [9, 80], [12, 80]]) { assert.equal(G.cardList(k).length, want); n++; }
 for (const m of G.cfg.mystery) for (const k of [2, 4, 12]) { assert(!/[{}]|undefined|NaN/.test(G.scaled(m, k).rule), m.id); n++; }

@@ -10,6 +10,9 @@ module.exports = {
   },
   lastRoundTimes: 2,     // points mode: the last round is worth this many times as much
   lateBlindTimes: 1,     // betting mode: blinds in the last two rounds are this many times as big
+  // Lifelines, once each per game: an extra big or small card, the next move, or a look at a rival. Not in betting mode or the daily puzzles.
+  lifelines: { points: ['big', 'small', 'hint', 'peek'], solo: ['big', 'small', 'hint'] }, peekSeconds: 10,
+  minRounds: 3, maxRounds: 12,   // the host picks in the lobby
   rounds: 6, startingChips: 10,
   // two decks, [value, copies per suit]: 48 small cards and 16 big ones. A deck too small for the table is doubled (big cards, from 9 players)
   small: [[1, 1], [2, 2], [3, 3], [4, 3], [5, 3]],
@@ -44,11 +47,11 @@ module.exports = {
 
   // only: the mode a card belongs to (none = both). later: never in the first two rounds.
   // off: not dealt when playing with others, but kept so it can come back (mix and two are still used in solo puzzles).
-  // minPlayers: left out of smaller games. A rule with {gaps}, and shares of first place such as 1/2, are worked out for the number of players (scaled in engine.js). mods are read by the engine; anything not mentioned works as in a normal round
+  // minPlayers: left out of smaller games. tableMax: highest target when playing with others. A rule with {gaps}, and shares of first place such as 1/2, are worked out for the number of players (scaled in engine.js). mods are read by the engine; anything not mentioned works as in a normal round
   mystery: [
-    { id: 'max3', name: 'Max 3', blind: 1, rule: 'Use no more than 3 cards.', mods: { maxCards: 3 } },
+    { id: 'max3', name: 'Max 3', blind: 1, rule: 'Use no more than 3 cards.', mods: { maxCards: 3, tableMax: 200 } },
     { id: 'exact4', name: 'Exactly 4', blind: 1, rule: 'Use exactly 4 cards.', mods: { minCards: 4, maxCards: 4 } },
-    { id: 'all5', name: 'All in 5', blind: 1, rule: 'Use all 5 of your cards.', mods: { minCards: 5, maxCards: 5 } },
+    { id: 'all5', name: 'All in 5', blind: 1, rule: 'Use exactly 5 cards.', mods: { minCards: 5, maxCards: 5 } },
     { id: 'longway', name: 'Long way round', blind: 1, rule: 'More cards beats fewer. Closest still comes first.', mods: { moreCards: true } },
     { id: 'sky', name: 'Sky high', blind: 2, rule: 'The target can be anything up to 2000.', mods: { targetMax: 2000 } },
     { id: 'mix', off: true, name: 'Mix it', blind: 1, rule: 'Use at least one join and at least one + − × ÷.', mods: { needJoin: true, needOp: true } },
