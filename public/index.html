@@ -148,7 +148,7 @@ h1,h2,p{margin:0}
 .ladder{display:flex;gap:4px;margin-bottom:10px}.ladder span{flex:1;background:var(--paper);border-radius:8px;text-align:center;padding:6px 1px;font-size:12.5px;font-weight:600;white-space:nowrap}.ladder b{display:block;font:700 23px/1.05 var(--num)}.ladder .x{background:var(--tape);flex:1.35}
 .foot{position:sticky;bottom:-18px;background:#fff;margin:14px -4px -18px;padding:10px 4px 18px}
 .tries{display:flex;gap:8px}.tries>div{flex:1;min-width:0;background:#fff;border:2px solid var(--line);border-radius:10px;padding:6px 12px 7px;font-weight:600;line-height:1.2}.tries span,.tries small{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tries small{font-size:14px;color:var(--soft)}.tries b{display:block;font:700 40px/1 var(--num);margin:1px 0}.tries b i{font:600 16px/1 Barlow,system-ui,sans-serif}.tries.words b{font-size:34px;line-height:1.15;white-space:nowrap}.tries .sub{border-color:var(--ink)}.tries .up{background:var(--tape2);border-color:var(--ink)}.tries .up small{color:var(--ink);font-weight:700}.tries .down b{color:var(--soft)}
-@media (max-height:700px){.tries+p,.st-solve .score,.st-solve .steps{display:none}.tries.words b{font-size:27px}.tries.words>div{padding:4px 10px}}
+@media (max-height:700px){.newtitle{gap:5px}.newtitle .badge{width:124px;height:124px}.tries+p,.st-solve .score,.st-solve .steps,.st-solve .lvl{display:none}.tries.words b{font-size:27px}.tries.words>div{padding:4px 10px}}
 .legend summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;list-style:none}.legend summary::-webkit-details-marker{display:none}.legend summary::after{content:'';width:9px;height:9px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-2px,-2px)}.legend[open] summary::after{transform:rotate(-135deg) translate(-3px,-3px)}
 .legend>div{background:#fff;border-radius:10px;padding:10px 12px}dialog .legend>div{padding:4px 0}.legend p+p{margin-top:8px}
 .tile.star{position:relative;outline:4px solid var(--ink);outline-offset:-4px}.tile.star::after{content:'\2605\FE0E';position:absolute;bottom:5px;right:5px;font-size:18px;line-height:1}
@@ -160,6 +160,14 @@ h1,h2,p{margin:0}
 .tile.hinted{outline:4px dashed var(--ink);outline-offset:-4px}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor:pointer}.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}
 .steps.many{gap:3px}.seg.four .btn{padding:8px 2px;font-size:14.5px}
+.links{display:flex;justify-content:space-between;gap:12px}.stack{display:grid;gap:8px}.mid{text-align:center}.badge{flex:none;display:block}
+.lvl{display:flex;align-items:center;gap:10px;margin-bottom:8px;line-height:1.2}.lvl b,.lvl span{display:block}.lvl b{font-size:17px}.lvl span{font-size:14px;font-weight:500;opacity:.85}
+.title{display:flex;align-items:center;gap:16px;margin-bottom:12px}.title h2{margin-bottom:4px}.title b,.title span{display:block}
+.newtitle{display:grid;justify-items:center;gap:8px;text-align:center;font-weight:600;margin-bottom:8px}.newtitle h2{font-size:38px;margin:0}.newtitle b{font:700 26px/1 var(--num)}
+.titles{list-style:none;margin:0;padding:0!important}.titles li{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}.titles b{flex:1;line-height:1.2}.titles span{font:700 24px/1 var(--num)}.titles .off{color:var(--soft)}
+p.end{color:var(--H);font-weight:600;margin-top:8px}.btn.end{width:100%;margin-top:12px;color:var(--H);border-color:var(--H)}
+.keep{display:flex;gap:10px;align-items:center;margin:10px 0}.keep b{flex:1;background:var(--tape);border-radius:10px;padding:11px 8px;text-align:center;font:700 28px/1 var(--num);letter-spacing:.05em;user-select:all;-webkit-user-select:all}
+.newtitle .badge{animation:rise .5s cubic-bezier(.2,1.4,.4,1)}@keyframes rise{from{transform:scale(.4);opacity:0}}@media (prefers-reduced-motion:reduce){.newtitle .badge{animation:none}}
 .score.life{align-items:stretch}.score b.low{color:var(--H)}
 .stand{display:flex;align-items:center;gap:14px;background:var(--tape);border-radius:10px;padding:10px 14px;margin:10px 0;font-weight:600;line-height:1.3}.stand b{font:700 50px/1 var(--num)}
 .score-list,.sums,.tally,.board{list-style:none;margin:0;padding:0}
@@ -240,6 +248,8 @@ dialog p,dialog ol,dialog ul{margin:0 0 6px}dialog ol,dialog ul{padding-left:20p
 <dialog id="pop" aria-label="Mystery card"></dialog>
 <script src="/socket.io/socket.io.js"></script>
 <script src="/core.js"></script>
+<script src="/ranks.js"></script>
+<script src="/me.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), app = $('app');
@@ -252,7 +262,9 @@ const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : { 1: 'st', 2: 'nd', 
 const ptsRow = (p, n) => `<div class="pts">${p.map((x, i) => `<span><b>${x}</b>${nth(i + 1)}</span>`).join('')}${n > p.length ? `<span><b>0</b>${n > p.length + 1 ? 'Rest' : nth(n)}</span>` : ''}</div>`;
 const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
-let token = store.get('ne_token'); if (!token) { token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); store.set('ne_token', token); }
+// Kept in a cookie too (KEPT, from /me.js), because some browsers empty a page's own storage after a while.
+let token = store.get('ne_token') || window.KEPT; if (!token) token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+store.set('ne_token', token); if (window.KEPT !== token) fetch('/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) }).catch(() => {});
 const socket = io();
 let screen = 'home', room = null, st = null, clockEnd = null, clockTotal = null;
 let ws = { tiles: [], sel: null, op: null, hist: [], round: 0 }, pickId = null, bidVal = null, best = null, newCards = new Set(), feed = [], raiseTo = null, popped = 0;
@@ -263,7 +275,7 @@ let toastT; function toast(m) { const t = $('toast'), k = screen === 'game' && $
 const act = (type, d) => socket.emit('act', Object.assign({ type }, d));
 
 // ---------- connection ----------
-socket.on('connect', () => { drafted = ''; $('off').hidden = true; const c = store.get('ne_room'), m = store.get('ne_alone'); if (c) socket.emit('rejoin', { code: c, token }); else { remember(); if (m) socket.emit('alone', { mode: m, name: store.get('ne_name') || '', token, resume: true, saved: savedRun(m) }); } });
+socket.on('connect', () => { drafted = ''; $('off').hidden = true; const c = store.get('ne_room'), m = store.get('ne_alone'); if (c) socket.emit('rejoin', { code: c, token }); else { socket.emit('mine', { token }); if (m) socket.emit('alone', { mode: m, name: store.get('ne_name') || '', token, resume: true, saved: savedRun(m) }); } });
 socket.on('disconnect', () => { if (screen !== 'home') $('off').hidden = false; });
 socket.on('oops', toast);
 socket.on('rejoinFail', () => { const was = screen; goHome(); if (was !== 'home') toast('That game has closed.'); });
@@ -279,9 +291,10 @@ socket.on('state', s => {
   if (!old || keyOf(old) !== keyOf(s)) { best = null; bidVal = null; pickId = null; }
   if (!old || old.phase !== s.phase) { pickId = null; if (s.phase === 'solve' && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(60); }
   syncTiles(); render();
+  if (s.solo && s.phase === 'reveal' && !s.last && isInf(s.mode) && s.cleared > 1 && Ranks.reached(s.cleared) && titled !== s.key) { titled = s.key; setTimeout(() => { if (st && st.key === titled) titlePop(); }, 700); }
   if (s.phase === 'intro' && !s.ready) { if (popped !== keyOf(s)) { popped = keyOf(s); if (!s.solo && s.round === 1 && !tutSeen(s.mode)) openTut(true); else popCard(true); } } else if ($('pop').open && $('pop').dataset.live) { if (tut) toast('Round 1 has started. The tutorial is in the menu.'); $('pop').close(); }
 });
-function goHome() { store.set('ne_room', null); store.set('ne_alone', null); room = st = null; screen = 'home'; if ($('pop').open) $('pop').close(); render(); }
+function goHome() { store.set('ne_room', null); store.set('ne_alone', null); room = st = null; screen = 'home'; if ($('pop').open) $('pop').close(); if ($('dlg').open) $('dlg').close(); render(); socket.emit('mine', { token }); }
 
 // ---------- building an answer ----------
 const cards = () => st ? st.hand.concat(st.shared || []) : [];
@@ -339,7 +352,7 @@ function introActs() {
 }
 function deckHtml() {
   const solving = st.phase === 'solve' && st.solver, choosing = !st.folded && st.phase === 'pass';
-  if (st.phase === 'reveal' && st.solo) return st.last ? '<button class="btn go" data-do="ready">See how you did</button>' : (st.mode === 'run' ? `<div class="acts"><button class="btn" data-do="stop">Stop with ${st.life}</button>` : '') + `<button class="btn go" data-do="ready">${st.nextPrice ? `Next puzzle (costs\u00A0${st.nextPrice})` : 'Next puzzle'}</button>` + (st.mode === 'run' ? '</div>' : '');
+  if (st.phase === 'reveal' && st.solo) return `<button class="btn go" data-do="ready">${st.last ? 'See how you did' : 'Next puzzle'}</button>`;
   if (st.phase === 'reveal') return `<button class="btn go" data-do="ready" ${st.ready ? 'disabled' : ''}>${st.ready ? 'Waiting for the others…' : st.round < st.rounds ? 'Next round' : 'See final scores'}</button>`;
   if (st.phase === 'intro' && !st.hand.length) return introActs();
   if (st.phase === 'claim') return st.claim != null ? '<button class="btn go" disabled>Waiting for the others…</button>' : `<div class="acts"><button class="btn" data-claim="">No, play safe</button><button class="btn tape" data-claim="1">Yes, I am</button></div>`;
@@ -386,7 +399,7 @@ function nearest() {
   let top = null;
   for (const t of ws.tiles) {
     const e = Core.evaluate(t.tree, cards(), m); if (Core.finalCheck(e, m, st.targets)) continue; const k = Core.rankKey(e.value, e.used, st.targets, st.suit, m);
-    if (st.solo) k.unshift(-Core.soloPoints(st.rules, { distance: k[0], cards: e.used.length, bonus: e.used.some(c => c.id === st.bonus) }, st.handSize, 0).worth);
+    if (st.solo) k.unshift(-Core.soloPoints(st.rules, { distance: k[0], cards: e.used.length, bonus: e.used.some(c => c.id === st.bonus) }, st.handSize).total);
     if (!top || Core.cmp(k, top.k) < 0) top = { t, k };
   }
   return top && top.t;
@@ -528,9 +541,9 @@ function render() {
   if (screen === 'home') {
     const alone = `<h2>On your own</h2>
     <button class="btn tape two" data-do="daily"><span>Daily puzzles</span><small>${dailyLine()}</small></button>
-    <button class="btn two" data-do="run"><span>Solo run</span><small>Keep going, or stop and keep your points</small></button>
+    <button class="btn two" data-do="infinite"><span>Infinite mode</span><small id="infline">${infLine()}</small></button>
     <button class="btn two" data-do="climb"><span>Climb</span><small>10 levels, harder and harder</small></button>
-    <button class="link" data-do="boards">Leaderboards</button>`,
+    <div class="links"><button class="link" data-do="boards">Leaderboards</button><button class="link" data-do="phone">Use another phone</button></div>`,
       others = `<h2>With others</h2>
     <div class="row"><label class="field">Table code<input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" value="${esc(urlCode)}"></label><button class="btn ${urlCode ? 'tape' : ''}" style="align-self:flex-end;min-height:50px" data-do="join">Join table</button></div>
     <button class="btn go" data-do="create">Start a table with friends</button><button class="btn" data-do="solo">Play against the computer</button>`;
@@ -689,7 +702,8 @@ function endTut() {
 $('pop').addEventListener('cancel', e => { if (tut) { e.preventDefault(); endTut(); } });
 
 // ---------- playing alone ----------
-const SOLO = { daily: 'Daily puzzles', run: 'Solo run', climb: 'Climb' };
+const SOLO = { daily: 'Daily puzzles', infinite: 'Infinite mode', plain: 'Infinite mode', climb: 'Climb' }, KIND = { infinite: 'With mystery cards', plain: 'No mystery cards' };
+const isInf = m => m === 'infinite' || m === 'plain';
 const puzzleName = s => 'Puzzle ' + s.round + (s.rounds ? ' of ' + s.rounds : '');
 const signed0 = n => n < 0 ? '−' + -n : n ? '+' + n : '0';
 const mmss = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -701,37 +715,74 @@ const knowsHow = () => store.get('ne_tut_make') || tutSeen('points') || tutSeen(
 function keepRun(s) {
   store.set('ne_alone', s.phase === 'over' ? null : s.mode);
   if (s.log) {
-    const x = { mode: s.mode, name: s.players[0].name, seed: s.seed, log: s.log, over: s.last, stop: s.stopped, score: s.life, cleared: s.cleared, v: 3 }; store.set('ne_run_' + s.mode, JSON.stringify(x));
-    if (s.mode !== 'daily' && s.last) { const b = readJson('ne_best_' + s.mode), n = y => s.mode === 'run' ? y.score : y.cleared * 1e6 + y.score; if (n(x) > 0 && (!b || b.v !== 3 || n(x) > n(b))) store.set('ne_best_' + s.mode, JSON.stringify(x)); }
-  } else { const k = readJson('ne_run_' + s.mode); if (!k || k.seed !== s.seed) store.set('ne_run_' + s.mode, JSON.stringify({ mode: s.mode, name: s.players[0].name, seed: s.seed, log: [], v: 3 })); }
+    const x = { mode: s.mode, name: s.players[0].name, seed: s.seed, born: s.born, log: s.log, over: s.last, stop: s.stopped, score: s.life, cleared: s.cleared, v: 3 }; store.set('ne_run_' + s.mode, JSON.stringify(x));
+    if (s.mode !== 'daily' && (s.last || isInf(s.mode)) && s.cleared) { const b = readJson('ne_best_' + s.mode), n = y => isInf(s.mode) ? y.cleared : y.cleared * 1e6 + y.score; if (!b || b.v !== 3 || n(x) > n(b)) store.set('ne_best_' + s.mode, JSON.stringify(x)); }
+  } else { const k = readJson('ne_run_' + s.mode); if (!k || k.seed !== s.seed) store.set('ne_run_' + s.mode, JSON.stringify({ mode: s.mode, name: s.players[0].name, seed: s.seed, born: s.born, log: [], v: 3 })); }
 }
-const savedRun = mode => { const r = readJson('ne_run_' + mode); return r && r.v === 3 && (mode !== 'daily' || r.seed === 'daily:' + utcDay()) ? { seed: r.seed, log: r.log, stop: r.stop, v: 3 } : undefined; };
-function remember() { const d = readJson('ne_run_daily'), runs = [d && d.over && d.seed === 'daily:' + utcDay() && d, readJson('ne_best_run'), readJson('ne_best_climb')].filter(x => x && x.v === 3); if (runs.length) socket.emit('remember', { token, runs }); }
+const savedRun = mode => { const r = readJson('ne_run_' + mode); return r && r.v === 3 && (mode !== 'daily' || r.seed === 'daily:' + utcDay()) ? { seed: r.seed, born: r.born, log: r.log, stop: r.stop, v: 3 } : undefined; };
+function remember() { const d = readJson('ne_run_daily'), runs = [d && d.over && d.seed === 'daily:' + utcDay() && d, ...['infinite', 'plain', 'climb'].map(m => readJson('ne_best_' + m))].filter(x => x && x.v === 3); if (runs.length) socket.emit('remember', { token, runs }); }
 const dailyDone = () => { const r = readJson('ne_run_daily'); return r && r.v === 3 && r.over && r.seed === 'daily:' + utcDay() ? r : null; };
 const dailyLine = () => { const r = dailyDone(), p = savedRun('daily'); return r ? `Done for today: ${plural(r.score, 'point')}` : p && p.log.length ? 'Carry on with today’s puzzles' : '5 puzzles, the same for everyone today'; };
-function goAlone(mode) { $('toast').hidden = true; store.set('ne_alone', mode); socket.emit('alone', { mode, name: store.get('ne_name') || '', token, saved: savedRun(mode) }); }
+// What this player has going in a mode: { cleared, life }, or null. The server and this device both remember; the newer one counts.
+let mine = null, titled = '';
+function going(mode) {
+  const l = readJson('ne_run_' + mode), a = l && l.v === 3 && l.log && { cleared: l.cleared || 0, life: l.score, born: l.born || 0, n: l.log.length, over: l.over || l.stop }, b = mine && mine.runs[mode].born && mine.runs[mode];
+  const x = !a ? b : !b ? a : b.born > a.born || b.born === a.born && b.n > a.n ? b : a; return x && x.n && !x.over ? x : null;
+}
+const bestOf = mode => { const l = readJson('ne_best_' + mode); return Math.max(l && l.v === 3 && l.cleared || 0, mine ? mine.runs[mode].best : 0); };
+const infLine = () => { const x = ['infinite', 'plain'].map(going).filter(Boolean).map(g => g.cleared); return x.length ? 'Carry on: streak of ' + x.join(' or ') : 'How long can you last? Your streak is saved'; };
+socket.on('mine', m => { mine = m; if (!m.lasting) remember(); if (m.name && !store.get('ne_name')) { store.set('ne_name', m.name); if ($('name') && !$('name').value) $('name').value = m.name; } if ($('infline')) $('infline').textContent = infLine(); });
+function goAlone(mode, fresh) { $('toast').hidden = true; titled = ''; legendOpen = false; store.set('ne_alone', mode); if (fresh) store.set('ne_run_' + mode, null); socket.emit('alone', { mode, name: store.get('ne_name') || '', token, ...(fresh ? { fresh: true } : { saved: savedRun(mode) }) }); }
 socket.on('played', () => { store.set('ne_alone', null); DO.boards(); toast('You’ve already played today.'); });
-const PAY = { exact: 25, near: [15, 10, 7, 4, 2], maxLoss: 25, spare: 3, bonus: 5, start: 30 };   // test/solo.test.js checks these against game/config.js
-const SCORING = mode => `<div class="ladder"><span class="x"><b>+${PAY.exact}</b>Exact</span>${PAY.near.map((n, i) => `<span><b>+${n}</b>${i + 1} away</span>`).join('')}</div>
-<ul class="score-list"><li><b>+${PAY.spare}</b><span>for each card you leave out, if you’re within 5.</span></li><li><b>+${PAY.bonus}</b><span>for using the card with the star, in a Bonus card round, if you’re within 5.</span></li><li><b>−1</b><span>for each 1 you’re away, if you’re 6 or more away. The most you can lose is ${PAY.maxLoss}.</span></li><li><b>−${PAY.maxLoss}</b><span>for no answer.</span></li></ul>
-<p>You start with ${PAY.start} points. Reach 0 and you’re out.</p>${mode === 'daily' ? '' : (mode === 'climb' ? '' : `<p>${mode ? '' : '<b>Solo run:</b> '}Each puzzle costs points to play: 1 for the first, 2 for the second, and so on. Stop between puzzles to keep your points. Run out and you score nothing.</p>`) + (mode === 'run' ? '' : `<p>${mode ? '' : '<b>Climb:</b> '}3 puzzles on each of 10 levels. Exact answers get harder to find, the clock gets shorter, and each puzzle costs 3 points for every level you’re on. Level 10 goes on until you’re out.</p>`)}`;
+const PAY = { exact: 25, near: [15, 10, 7, 4, 2], miss: 1, maxLoss: 25, spare: 3, bonus: 5, start: 30, infinite: { start: 50, most: 100 } };   // test/solo.test.js checks these against game/config.js
+const ladder = p => `<div class="ladder"><span class="x"><b>+${p.exact}</b>Exact</span>${p.near.map((n, i) => `<span><b>+${n}</b>${i + 1} away</span>`).join('')}</div>`;
+const missText = p => `${p.near.length ? p.near.length + 1 + ' or more away: you lose' : 'Anything else: you lose'} ${p.miss} for each 1 you’re away, up to ${p.maxLoss}.`;
+const HARDER = { infinite: `It gets harder until a streak of 160, then stays that hard. Up to 100, new titles pay less and misses cost more. After 100, only exact answers score, and the clock loses a second each puzzle until it’s down to 30. You can hold ${PAY.infinite.most} points at most.`, climb: '3 puzzles on each of 10 levels. Higher levels pay less, misses cost more, exact answers get harder to find and the clock gets shorter. From level 9, only exact answers score. Level 10 goes on until you’re out.' };
+const SCORING = (mode, pay) => { const p = pay || PAY, inf = isInf(mode), ok = p.near.length ? `if you’re within ${p.near.length}` : 'if you’re exact'; return ladder(p) + `
+<ul class="score-list"><li><b>+${p.spare}</b><span>for each card you leave out, ${ok}.</span></li>${mode === 'plain' ? '' : `<li><b>+${p.bonus}</b><span>for using the card with the star, in a Bonus card round, ${ok}.</span></li>`}<li><b>−${p.miss}</b><span>for each 1 you’re away, ${p.near.length ? `if you’re ${p.near.length + 1} or more away` : 'if you’re not exact'}. The most you can lose is ${p.maxLoss}.</span></li><li><b>−${p.maxLoss}</b><span>for no answer.</span></li></ul>
+<p>You start with ${inf ? PAY.infinite.start : PAY.start} points. Reach 0 and you’re out.</p>${mode === 'daily' ? '' : inf ? `<p>${HARDER.infinite}</p>` : mode === 'climb' ? `<p>${HARDER.climb}</p>` : `<p><b>Infinite mode:</b> You start with ${PAY.infinite.start} points. ${HARDER.infinite}</p><p><b>Climb:</b> ${HARDER.climb}</p>`}`; };
 // Opens on a tap, and stays as you left it while the screen updates.
 let legendOpen = false;
-const legend = mode => `<details class="legend" ${legendOpen ? 'open' : ''}><summary>How points work</summary><div>${SCORING(mode)}</div></details>`;
+const legend = (mode, pay) => `<details class="legend" ${legendOpen ? 'open' : ''}><summary>How points work</summary><div>${SCORING(mode, pay)}</div></details>`;
 document.addEventListener('toggle', e => { if (e.target.className !== 'legend') return; const now = e.target.open && !legendOpen; legendOpen = e.target.open; if (now && !e.target.closest('dialog')) scrollBy(0, e.target.getBoundingClientRect().top - document.querySelector('.tapebar').getBoundingClientRect().bottom - 4); }, true);
-const SOLOINFO = { daily: '5 puzzles, the same for everyone today. You get one go. Finish with as many points as you can.', run: 'How many points can you get before you stop? You have 3 lifelines for the whole run: an extra big card, an extra small card and a hint.', climb: 'How far up can you get before you run out of points? You have 3 lifelines for the whole climb: an extra big card, an extra small card and a hint.' };
+const SOLOINFO = { daily: '5 puzzles, the same for everyone today. You get one go. Finish with as many points as you can.', climb: 'How far up can you get before you run out of points? You have 3 lifelines for the whole climb: an extra big card, an extra small card and a hint.' };
 function soloSheet(mode) {
-  legendOpen = false;
-  const p = savedRun(mode), r = readJson('ne_run_' + mode) || {}; if (p && p.log.length && !r.over) return goAlone(mode);
+  legendOpen = false; if (going(mode)) return goingSheet(mode);
   openDialog(`<h2>${SOLO[mode]}</h2><p style="margin-bottom:10px">${SOLOINFO[mode]}</p>${legend(mode)}`, `<button class="btn tape" data-do="gosolo" data-solo="${mode}">Start</button>`);
+}
+// Infinite mode comes in two versions, each with its own streak and leaderboard.
+function infSheet() {
+  legendOpen = false; const row = m => { const g = going(m), b = bestOf(m); return `<button class="btn two ${m === 'infinite' ? 'tape' : ''}" data-do="inf" data-solo="${m}"><span>${KIND[m]}</span><small>${g ? `Streak of ${g.cleared}, ${plural(g.life, 'point')} left` : b ? 'New streak. Your best is ' + b : m === 'plain' ? 'The same rules every time' : 'A new rule every other puzzle'}</small></button>`; };
+  openDialog(`<h2>Infinite mode</h2><p style="margin-bottom:12px">Clear as many puzzles in a row as you can before you run out of points. Every puzzle can be hit exactly. Your streak is saved, so stop and come back whenever you like.</p><div class="stack">${row('infinite')}${row('plain')}</div>${legend('infinite')}<button class="link" data-do="titles">See all the titles</button>`);
+}
+const titleAt = n => Ranks.of(n), titleName = n => { const k = Ranks.of(n); return k < 0 ? 'New streak' : Ranks.LIST[k].name; };
+const nextTitle = n => { const t = Ranks.LIST[Ranks.of(n) + 1]; return !n ? 'Clear a puzzle to start it' : t ? `Next title at ${t.at}` : 'That’s every title there is'; };
+// An unfinished run: carry on is the easy choice, and starting again asks twice.
+function goingSheet(mode) {
+  const g = going(mode), inf = isInf(mode); if (!g) return goAlone(mode);
+  openDialog(inf ? `<div class="title">${Ranks.badge(Math.max(0, titleAt(g.cleared)), 104)}<div><h2>Streak of ${g.cleared}</h2><b>${titleName(g.cleared)}</b><span>${nextTitle(g.cleared)}</span></div></div><p>${KIND[mode]}. You have ${plural(g.life, 'point')} left.</p><button class="link" data-do="restart" data-solo="${mode}">Start again from 0</button>`
+    : `<h2>${SOLO[mode]}</h2><p>You’ve cleared ${plural(g.cleared, 'puzzle')} and have ${plural(g.life, 'point')} left.</p><button class="link" data-do="restart" data-solo="${mode}">Start again from level 1</button>`, `<button class="btn tape" data-do="gosolo" data-solo="${mode}">Carry on</button>`);
+}
+function restartSheet(mode) {
+  const inf = isInf(mode), n = st && st.solo ? st.cleared : (going(mode) || { cleared: 0 }).cleared, b = Math.max(n, bestOf(mode));
+  openDialog(`<h2>${inf ? `End your streak of ${n}?` : 'End this climb?'}</h2><p>Starting again puts you back to ${inf ? '0' : 'level 1'}. <b>You can’t get this ${inf ? 'streak' : 'climb'} back.</b></p>${b && inf ? `<p>Your best streak, ${b}, stays on the leaderboard.</p>` : ''}<button class="btn end" data-do="fresh" data-solo="${mode}">${inf ? 'End my streak' : 'End it'} and start again</button>`, `<button class="btn tape" data-do="close">${inf ? 'Keep my streak' : 'Keep climbing'}</button>`, true);
+}
+function titlePop() {
+  const k = Ranks.of(st.cleared), t = Ranks.LIST[k], p = st.nextPay, was = st.rules, only = !p.near.length && was.near.length, same = !p.near.length && !only, sec = Ranks.seconds(t.at, 90);
+  openDialog(`<div class="newtitle"><span>Streak of ${t.at}</span>${Ranks.badge(k, 190)}<h2>${t.name}</h2></div>${same ? `<p class="mid">${sec > 30 ? `The next clock is ${sec} seconds, and still shrinking.` : 'It doesn’t get any harder than this.'}</p>` : `<p class="mid"><b>${only ? 'From now on, only exact answers score.' : 'It gets harder from here.'}</b></p>${ladder(p)}<p class="small mid">${missText(p)}${only ? ' The clock also loses a second each puzzle, down to 30.' : ''}</p>`}`, '<button class="btn tape" data-do="close">Keep going</button>', true);
+}
+function titlesSheet() {
+  const b = Math.max(bestOf('infinite'), bestOf('plain'), st && st.solo && isInf(st.mode) ? st.cleared : 0);
+  openDialog(`<h2>Titles</h2><p>Your best streak: <b>${b}</b></p><ol class="titles">${Ranks.LIST.map((t, i) => `<li class="${b >= t.at ? '' : 'off'}">${Ranks.badge(i, 58, b < t.at)}<b>${t.name}</b><span>${t.at}</span></li>`).join('')}</ol>`);
 }
 function soloBanner() {
   const s = st, n = s.mode === 'climb' ? s.rules.levels.length : s.rounds, at = s.mode === 'climb' ? s.level : s.round, T = s.phase === 'over' ? SOLO[s.mode] : (s.mode === 'climb' ? `Level ${s.level} of ${n}: ` : '') + { intro: 'new rule', solve: aim(), reveal: 'result' }[s.phase];
+  if (isInf(s.mode) && s.phase !== 'over') return `<div class="lvl">${Ranks.badge(Math.max(0, titleAt(s.cleared)), 44)}<div><b>${titleName(s.cleared)}</b><span>${nextTitle(s.cleared)}</span></div></div><h2>${T[0].toUpperCase() + T.slice(1)}</h2>`;
   return (n && s.phase !== 'over' ? `<ol class="steps ${n > 5 ? 'many' : ''}" aria-label="${s.mode === 'climb' ? 'Levels' : 'Puzzles'}">${Array.from({ length: n }, (_, i) => `<li class="${i + 1 < at ? 'was' : i + 1 === at ? 'now' : ''}" ${i + 1 === at ? 'aria-current="step"' : ''}>${i + 1}</li>`).join('')}</ol>` : '') + `<h2>${T[0].toUpperCase() + T.slice(1)}</h2>`;
 }
 function soloScore() {
   const s = st, box = (t, n) => `<div><span class="nm">${t}</span><b>${n}</b></div>`;
-  return s.mode === 'daily' || s.phase === 'over' ? '' : box('Costs to play', s.phase === 'reveal' && !s.last ? s.nextPrice : s.price) + box('Cleared', s.cleared);
+  return s.mode === 'daily' || s.phase === 'over' ? '' : isInf(s.mode) ? box('Your best', Math.max(bestOf(s.mode), s.cleared)) + box('Streak', s.cleared) : box('Cleared', s.cleared);
 }
 // While solving: what the answer in hand is worth, next to the one already submitted.
 // How far off, in words that say which way to go.
@@ -750,7 +801,7 @@ const LIFE = { big: ['Extra big card', 'A 10, 20 or 30 to add to your hand this 
 let hinted = null, peekEnd = 0;
 const tableSig = () => keyOf(st) + '|' + ws.tiles.map(t => t.value + ':' + t.ids).join();
 function lifeSheet() {
-  return `<h2>Lifelines</h2><p style="margin-bottom:10px">Each one works once ${st.solo ? st.mode === 'climb' ? 'per climb' : 'per run' : 'per game'}. The clock keeps running.</p><div class="lifes">${Object.keys(st.lines).map(k => `<button class="btn" data-life="${k}" ${st.lines[k] ? 'disabled' : ''}><b>${LIFE[k][0]}</b><small>${st.lines[k] ? 'Used in ' + (st.solo ? 'puzzle ' : 'round ') + st.lines[k] : LIFE[k][1]}</small></button>`).join('')}</div>`;
+  return `<h2>Lifelines</h2><p style="margin-bottom:10px">Each one works once ${st.solo ? 'per climb' : 'per game'}. The clock keeps running.</p><div class="lifes">${Object.keys(st.lines).map(k => `<button class="btn" data-life="${k}" ${st.lines[k] ? 'disabled' : ''}><b>${LIFE[k][0]}</b><small>${st.lines[k] ? 'Used in ' + (st.solo ? 'puzzle ' : 'round ') + st.lines[k] : LIFE[k][1]}</small></button>`).join('')}</div>`;
 }
 function useLife(k) {
   if (!st || st.phase !== 'solve' || !st.lines || st.lines[k]) return $('dlg').close();
@@ -770,15 +821,15 @@ function extras() {
   return h;
 }
 function soloTry() {
-  const t = ws.sel == null || ws.op ? null : ws.tiles[ws.sel], val = a => Core.soloPoints(st.rules, a, st.handSize, 0);
-  const why = (p, a2) => [p.hit === st.rules.exact ? 'Exact ' + signed0(p.hit) : a2 && a2.distance <= 5 ? a2.distance + ' away ' + signed0(p.hit) : '', p.spare ? plural(p.spare / st.rules.spare, 'card') + ' left out ' + signed0(p.spare) : '', p.bonus ? 'bonus card ' + signed0(p.bonus) : ''].filter(Boolean);
-  const box = (name, a, p, note, c) => `<div class="${c}"><span>${name}: ${a.value}</span><b>${signed0(p.worth)} <i>${Math.abs(p.worth) === 1 ? 'point' : 'points'}</i></b><small>${note}</small></div>`;
+  const t = ws.sel == null || ws.op ? null : ws.tiles[ws.sel], val = a => Core.soloPoints(st.rules, a, st.handSize);
+  const why = (p, a2) => [p.hit === st.rules.exact ? 'Exact ' + signed0(p.hit) : a2 && a2.distance <= st.rules.near.length ? a2.distance + ' away ' + signed0(p.hit) : '', p.spare ? plural(p.spare / st.rules.spare, 'card') + ' left out ' + signed0(p.spare) : '', p.bonus ? 'bonus card ' + signed0(p.bonus) : ''].filter(Boolean);
+  const box = (name, a, p, note, c) => `<div class="${c}"><span>${name}: ${a.value}</span><b>${signed0(p.total)} <i>${Math.abs(p.total) === 1 ? 'point' : 'points'}</i></b><small>${note}</small></div>`;
   let now = null, bad = '';
   if (t) { const e = Core.evaluate(t.tree, cards(), st.mystery.mods); bad = Core.finalCheck(e, st.mystery.mods, st.targets) || ''; if (!bad) now = { value: t.value, distance: Core.distance(t.value, st.targets), cards: e.used.length, bonus: e.used.some(c => c.id === st.bonus), text: Core.text(t.tree, cards()) }; }
-  const sub = st.sub, a = sub && val(sub), b = now && val(now), same = sub && now && now.text === sub.text, d = a && b ? b.worth - a.worth : 0, p = same || !b ? a : b, parts = p ? why(p, same || !now ? sub : now) : [];
-  if (!sub && !now) return extras() + '<p>Get as close as you can, with as few cards as you can.</p>' + (counts() ? `<p>${counts()}</p>` : '') + legend(st.mode);
+  const sub = st.sub, a = sub && val(sub), b = now && val(now), same = sub && now && now.text === sub.text, d = a && b ? b.total - a.total : 0, p = same || !b ? a : b, parts = p ? why(p, same || !now ? sub : now) : [];
+  if (!sub && !now) return extras() + `<p>${st.rules.near.length ? 'Get as close as you can, with as few cards as you can.' : 'Only an exact answer scores now. Fewer cards still pay more.'}</p>` + (counts() ? `<p>${counts()}</p>` : '') + legend(st.mode, st.rules);
   return `${extras()}<div class="tries">${sub ? box('Submitted', sub, a, offBy(sub.value), 'sub') : ''}${now && !same ? box('Your number', now, b, !sub ? offBy(now.value) : d > 0 ? plural(d, 'point') + ' better' : d < 0 ? plural(-d, 'point') + ' worse' : 'Same points', !sub ? '' : d > 0 ? 'up' : d < 0 ? 'down' : '') : ''}</div>
-    <p class="small">${!sub ? (parts.length > 1 ? parts.join(', ') + '. ' : '') + counts() : parts.length > 1 ? parts.join(', ') : same || !now ? 'Lock in ' + sub.value + ', or keep looking for more points.' : '&nbsp;'}</p>${legend(st.mode)}`;
+    <p class="small">${!sub ? (parts.length > 1 ? parts.join(', ') + '. ' : '') + counts() : parts.length > 1 ? parts.join(', ') : same || !now ? 'Lock in ' + sub.value + ', or keep looking for more points.' : '&nbsp;'}</p>${legend(st.mode, st.rules)}`;
 }
 function soloStage() {
   const s = st, r = s.result;
@@ -787,19 +838,30 @@ function soloStage() {
   const u = r.sub, line = (t, n, c = '') => `<li class="${c}"><span>${t}</span><b>${signed0(n)}</b></li>`, up = s.mode === 'climb' && !s.last && s.nextLevel > s.level;
   return `<h2>${!u ? 'No answer' : u.distance ? u.distance + ' away' : 'Exact!'}</h2>
     ${u ? `<p style="font-size:19px"><b>${esc(u.text)}${u.text === String(u.value) ? '' : ' = ' + u.value}</b></p>${u.auto ? '<p>You didn’t submit, so your nearest number counted.</p>' : ''}<p>${handHtml(s.hand, u.used)}</p>` : `<p>${handHtml(s.hand, [])}</p>`}
-    <ul class="sums">${line(!u ? 'No answer' : u.distance ? u.distance + ' away' : 'Exact', r.hit)}${r.spare ? line(plural(s.handSize - u.cards, 'card') + ' left out', r.spare) : ''}${r.bonus ? line('Bonus card', r.bonus) : ''}${r.price ? line('Cost to play', -r.price) : ''}${line(`Points: ${r.before} → ${r.after}`, r.total, 'sum')}</ul>
-    ${s.life <= 0 ? '<p><b>You’re out of points.</b></p>' : up ? `<p><b>Level ${s.nextLevel} next.</b> Each puzzle costs ${s.nextPrice} points there.</p>` : ''}
-    <p class="small">${u && r.worth >= r.best.points ? 'Nobody could have scored more with those cards.' : `Most you could get: <b>${esc(r.best.text)}${r.best.text === String(r.best.value) ? '' : ' = ' + r.best.value}</b>, ${signed0(r.best.points)} points`}</p>${legend(s.mode)}`;
+    <ul class="sums">${line(!u ? 'No answer' : u.distance ? u.distance + ' away' : 'Exact', r.hit)}${r.spare ? line(plural(s.handSize - u.cards, 'card') + ' left out', r.spare) : ''}${r.bonus ? line('Bonus card', r.bonus) : ''}${line(`Points: ${r.before} → ${r.after}`, r.total, 'sum')}</ul>${isInf(s.mode) && r.before + r.total > s.rules.infinite.most ? `<p class="small">${s.rules.infinite.most} points is the most you can hold.</p>` : ''}
+    ${s.life <= 0 ? '<p><b>You’re out of points.</b></p>' : up ? `<p><b>Level ${s.nextLevel} next.</b> ${s.nextPay.near.length ? '' : 'Only exact answers score there. '}${missText(s.nextPay)}</p>${ladder(s.nextPay)}` : ''}
+    <p class="small">${u && r.total >= r.best.points ? 'Nobody could have scored more with those cards.' : `Most you could get: <b>${esc(r.best.text)}${r.best.text === String(r.best.value) ? '' : ' = ' + r.best.value}</b>, ${signed0(r.best.points)} points`}</p>${legend(s.mode, s.rules)}`;
 }
 function soloOver() {
   const s = st, m = s.mode, out = s.life <= 0;
   if (standFor !== s.seed) { standFor = s.seed; stand = null; boardTab = m; askBoard(); }   // how this compares with everyone else
-  const head = { daily: out ? 'Out on puzzle ' + s.round : plural(s.life, 'point'), run: out ? 'Out of points' : plural(s.life, 'point'), climb: 'Level ' + s.level }[m];
-  const sub = { daily: (out ? 'You ran out of points.' : 'You finished all 5.') + ' New puzzles in ' + inHours(s.next) + '.', run: out ? `You cleared ${plural(s.cleared, 'puzzle')}, but running out means no score. Next time, stop while you’re ahead.` : `You stopped after ${plural(s.cleared, 'puzzle')}.`, climb: `You cleared ${plural(s.cleared, 'puzzle')}.` }[m];
-  return `<h2 style="font-size:44px">${head}</h2><p>${sub}</p>${stand ? standing(stand, m) : ''}
+  const head = { daily: out ? 'Out on puzzle ' + s.round : plural(s.life, 'point'), climb: 'Level ' + s.level }[m] || 'Streak of ' + s.cleared;
+  const sub = { daily: (out ? 'You ran out of points.' : 'You finished all 5.') + ' New puzzles in ' + inHours(s.next) + '.', climb: `You cleared ${plural(s.cleared, 'puzzle')}.` }[m] || `You ran out of points on puzzle ${s.round}. ${s.cleared >= bestOf(m) && s.cleared ? 'That’s your best streak.' : `Your best is ${bestOf(m)}.`}`;
+  return `${isInf(m) && s.cleared ? `<div class="newtitle">${Ranks.badge(titleAt(s.cleared), 150)}<b>${titleName(s.cleared)}</b></div>` : ''}<h2 style="font-size:44px">${head}</h2><p>${sub}</p>${stand ? standing(stand, m) : ''}
     <ol class="tally">${s.rows.slice(-10).map(x => `<li><span>${x.i}</span><span><b>${x.targets.join(' or ')}</b>${x.card ? ' · ' + esc(x.card) : ''}<br>${x.text ? esc(x.text) + ', ' + away(x.distance) : 'No answer'}</span><b>${signed0(x.total)}</b></li>`).join('')}</ol>
     <div class="acts"><button class="btn go" data-do="boards" data-tab="${m}">Leaderboard</button>${m === 'daily' ? '' : `<button class="btn tape" data-do="again1" data-solo="${m}">Play again</button>`}<button class="btn" data-do="home">Home</button></div>`;
 }
+// ---------- another phone ----------
+socket.on('code', d => {
+  const c = d.code && d.code.slice(0, 5) + '-' + d.code.slice(5), have = ['infinite', 'plain', 'climb'].some(going);
+  openDialog(!c ? '<h2>Use another phone</h2><p>Save codes aren’t working right now. Your streaks are still kept on this phone.</p>' : `<h2>Use another phone</h2><p>There’s no account. This phone remembers you, and this code brings your streaks and scores to another one.</p><div class="keep"><b>${c}</b><button class="btn" data-do="copycode" data-code="${c}">Copy</button></div><p class="small">Keep it to yourself: anyone with it can play as you.</p>
+    <h3>Have a code from another phone?</h3>${have ? '<p>It replaces the streaks on this phone, so copy the code above first if you want them back.</p>' : ''}<div class="row"><label class="field">Save code<input id="savecode" maxlength="14" autocapitalize="characters" autocomplete="off" spellcheck="false"></label><button class="btn" style="align-self:flex-end;min-height:50px" data-do="usecode">Use code</button></div><p id="codemsg" class="end" role="alert"></p>`);
+});
+socket.on('coded', d => {
+  if (d.error) { if ($('codemsg')) { $('codemsg').textContent = d.error; $('codemsg').scrollIntoView({ block: 'center' }); } return; }
+  for (const m of ['daily', 'infinite', 'plain', 'climb']) for (const k of ['ne_run_', 'ne_best_']) store.set(k + m, null);
+  store.set('ne_alone', null); store.set('ne_name', null); store.set('ne_token', d.token); location.reload();
+});
 // ---------- leaderboards ----------
 let board = null, boardTab = 'daily';
 function askBoard() { socket.emit('board', { which: boardTab, token }); }
@@ -807,18 +869,19 @@ socket.on('board', b => { if (b.which !== boardTab) return; board = b; if (scree
 // How this player compares with everyone who has played, in words.
 function standing(b, k) {
   if (!b || !b.rows.some(r => r.you)) return '';
-  const all = b.total === 1 ? 'You’re the first' + ({ daily: ' to finish today.', yesterday: ' and only one who finished.' }[k] || ' to play.') : null, how = { daily: 'beaten today', yesterday: 'beaten yesterday', run: 'beaten by your best run', climb: 'beaten by your best climb' }[k];
+  const all = b.total === 1 ? 'You’re the first' + ({ daily: ' to finish today.', yesterday: ' and only one who finished.' }[k] || ' to play.') : null, how = { daily: 'beaten today', yesterday: 'beaten yesterday', infinite: 'beaten by your best streak', plain: 'beaten by your best streak', climb: 'beaten by your best climb' }[k];
   if (all) return `<p class="stand"><span>${all}</span></p>`;
   return `<p class="stand"><b>${b.better}%</b><span>of other players ${how}.<br>Place ${b.rows.find(r => r.you).place} of ${b.total}.</span></p>`;
 }
 let stand = null, standFor = '';
 function boardScreen() {
-  const b = board, k = boardTab, none = { daily: 'Nobody has finished today’s puzzles yet.', yesterday: 'Nobody finished yesterday’s puzzles.', run: 'No solo runs yet.', climb: 'Nobody has climbed yet.' }[k];
-  const about = { daily: 'Points after 5 puzzles.', yesterday: 'Points after 5 puzzles.', run: 'Everyone’s best score.', climb: 'Puzzles cleared, on everyone’s best climb.' }[k], per = 3;
-  const extra = r => k === 'climb' ? 'Level ' + Math.min(10, 1 + Math.floor(r.cleared / per)) : k === 'run' ? plural(r.cleared, 'puzzle') : r.score <= 0 ? 'Out on ' + (r.cleared + 1) : mmss(r.ms);
-  return `<header class="hero slim"><h1>Leaderboard</h1><div class="ticks"></div></header><main class="sheet"><div class="seg four" role="group" aria-label="Which leaderboard">${[['daily', 'Today'], ['yesterday', 'Yesterday'], ['run', 'Solo run'], ['climb', 'Climb']].map(([x, t]) => `<button class="btn ${k === x ? 'on' : ''}" data-tab="${x}" aria-pressed="${k === x}">${t}</button>`).join('')}</div>
+  const b = board, k = boardTab, none = { daily: 'Nobody has finished today’s puzzles yet.', yesterday: 'Nobody finished yesterday’s puzzles.', infinite: 'No streaks yet.', plain: 'No streaks yet.', climb: 'Nobody has climbed yet.' }[k];
+  const about = { daily: 'Points after 5 puzzles.', yesterday: 'Points after 5 puzzles.', infinite: 'Everyone’s longest streak.', plain: 'Everyone’s longest streak.', climb: 'Puzzles cleared, on everyone’s best climb.' }[k], per = 3;
+  const extra = r => k === 'climb' ? 'Level ' + Math.min(10, 1 + Math.floor(r.cleared / per)) : isInf(k) ? Ranks.badge(Math.max(0, titleAt(r.cleared)), 32) : r.score <= 0 ? 'Out on ' + (r.cleared + 1) : mmss(r.ms);
+  return `<header class="hero slim"><h1>Leaderboard</h1><div class="ticks"></div></header><main class="sheet"><div class="seg four" role="group" aria-label="Which leaderboard">${[['daily', 'Today'], ['yesterday', 'Yesterday'], ['infinite', 'Infinite'], ['climb', 'Climb']].map(([x, t]) => { const on = k === x || x === 'infinite' && k === 'plain'; return `<button class="btn ${on ? 'on' : ''}" data-tab="${x}" aria-pressed="${on}">${t}</button>`; }).join('')}</div>
+    ${isInf(k) ? `<div class="seg" role="group" aria-label="Which version">${['infinite', 'plain'].map(x => `<button class="btn ${k === x ? 'on' : ''}" data-tab="${x}" aria-pressed="${k === x}">${KIND[x].replace('With m', 'M')}</button>`).join('')}</div>` : ''}
     <p class="small">${about} If players are level, the quicker one is ahead.${b && k === 'daily' ? ' New puzzles in ' + inHours(b.next) + '.' : ''}</p>
-    ${standing(b, k)}${!b ? '<p>Loading…</p>' : !b.rows.length ? `<p>${none}</p>` : `<ol class="board">${b.rows.map((r, i) => `${i && r.you && i === b.rows.length - 1 && r.place > b.rows[i - 1].place + 1 && b.total > i + 1 ? '<li class="gap" aria-hidden="true">…</li>' : ''}<li class="${r.you ? 'you' : ''}"><span class="place">${r.place}</span><span class="who">${esc(r.name)}${r.you ? ' (you)' : ''}</span><span class="t">${extra(r)}</span><b>${k === 'climb' ? r.cleared : r.score}</b></li>`).join('')}</ol><p class="small">${plural(b.total, 'player')}</p>`}
+    ${standing(b, k)}${!b ? '<p>Loading…</p>' : !b.rows.length ? `<p>${none}</p>` : `<ol class="board">${b.rows.map((r, i) => `${i && r.you && i === b.rows.length - 1 && r.place > b.rows[i - 1].place + 1 && b.total > i + 1 ? '<li class="gap" aria-hidden="true">…</li>' : ''}<li class="${r.you ? 'you' : ''}"><span class="place">${r.place}</span><span class="who">${esc(r.name)}${r.you ? ' (you)' : ''}</span><span class="t">${extra(r)}</span><b>${k === 'climb' || isInf(k) ? r.cleared : r.score}</b></li>`).join('')}</ol><p class="small">${plural(b.total, 'player')}</p>`}
     ${k === 'daily' && !dailyDone() ? '<button class="btn tape" data-do="daily2">Play today’s puzzles</button>' : ''}<button class="btn" data-do="home">Home</button></main>`;
 }
 
@@ -848,7 +911,7 @@ const HELP = () => { const src = st && !st.solo ? st : room || {}, n = src.playe
 <h3>Mystery cards</h3><p>Each round opens with a card that changes one rule. Tap it at the top of the screen to read it again.</p>
 ${mode === 'points' ? P + B : B + P}
 <h3>On your own</h3>${SCORING()}`; };
-function openDialog(html, go) { const d = $('dlg'); d.innerHTML = html + `<div class="acts foot"><button class="btn ${go ? '' : 'go'}" data-do="close">Close</button>${go || ''}</div>`; if (!d.open) d.showModal(); d.scrollTop = 0; }
+function openDialog(html, go, only) { const d = $('dlg'); d.innerHTML = html + `<div class="acts foot">${only ? '' : `<button class="btn ${go ? '' : 'go'}" data-do="close">Close</button>`}${go || ''}</div>`; if (!d.open) d.showModal(); d.scrollTop = 0; }
 
 const nameNow = () => { const n = $('name').value.trim(); if (!n) { toast('Type your name first.'); $('name').focus(); return null; } store.set('ne_name', n); return n; };
 const DO = {
@@ -860,14 +923,17 @@ const DO = {
   ranks() { openDialog('<h2>What wins?</h2><p>Go down the list only if players are level.</p>' + RANKS(st.mode)); },
   feed() { openDialog('<h2>Game log</h2><div class="feed">' + feed.slice().reverse().map(feedLine).join('') + '</div>'); },
   daily() { const name = nameNow(); if (!name) return; const go = () => soloSheet('daily'); if (dailyDone()) return DO.boards(); knowsHow() ? go() : firstTry(go); },
-  run() { const name = nameNow(); if (!name) return; const go = () => soloSheet('run'); knowsHow() ? go() : firstTry(go); },
+  infinite() { const name = nameNow(); if (!name) return; knowsHow() ? infSheet() : firstTry(infSheet); },
+  inf(b) { const m = b.dataset.solo; if (going(m)) return goingSheet(m); $('dlg').close(); goAlone(m); }, titles: titlesSheet,
+  restart(b) { restartSheet(b.dataset.solo); }, fresh(b) { $('dlg').close(); goAlone(b.dataset.solo, true); },
+  phone() { socket.emit('code', { token }); }, async copycode(b) { try { await navigator.clipboard.writeText(b.dataset.code); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Hold the code to copy'; } }, usecode() { const c = $('savecode').value; if (!c.trim()) return $('savecode').focus(); socket.emit('useCode', { code: c }); },
   climb() { const name = nameNow(); if (!name) return; const go = () => soloSheet('climb'); knowsHow() ? go() : firstTry(go); },
   gosolo(b) { $('dlg').close(); goAlone(b.dataset.solo); },
   boards(b) { board = null; boardTab = b && b.dataset.tab || 'daily'; screen = 'board'; if ($('dlg').open) $('dlg').close(); askBoard(); render(); window.scrollTo(0, 0); },
   home() { if (st && st.solo) socket.emit('leave'); else { screen = 'home'; render(); } },
   stop() { if ($('dlg').open) $('dlg').close(); act('stop'); }, again1(b) { goAlone(b.dataset.solo); },
   daily2() { if (!store.get('ne_name')) { DO.home(); return toast('Type your name first.'); } knowsHow() ? soloSheet('daily') : firstTry(() => soloSheet('daily')); },
-  menu() { if (st.solo) return openDialog(`<h2>${SOLO[st.mode]}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="help">How to play</button>${st.mode !== 'daily' && !st.last && st.phase === 'reveal' ? `<button class="btn" data-do="stop">${st.mode === 'run' ? 'Stop and keep ' + plural(st.life, 'point') : 'End this climb'}</button>` : ''}<button class="btn" data-do="leave">Leave</button></div><p class="small" style="margin-top:10px">${st.last ? '' : `Your place is kept if you leave${st.phase === 'solve' ? ', but the clock keeps running' : ''}.`} Version ${st.version}</p>`); openDialog(`<h2>Table ${st.code}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="help">How to play</button><button class="btn" data-do="feed">Game log</button><a class="btn" href="/log/${st.code}" download>Save game data</a><button class="btn" data-do="leave">Leave table</button></div><p class="small">Version ${st.version}</p>`); },
+  menu() { if (st.solo) return openDialog(`<h2>${SOLO[st.mode]}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="help">How to play</button>${isInf(st.mode) ? '<button class="btn" data-do="titles">All the titles</button>' : ''}${st.mode === 'climb' && !st.last && st.phase === 'reveal' ? '<button class="btn" data-do="stop">End this climb</button>' : ''}${isInf(st.mode) && !st.last && st.cleared ? `<button class="btn" data-do="restart" data-solo="${st.mode}">Start again from 0</button>` : ''}<button class="btn" data-do="leave">Leave</button></div><p class="small" style="margin-top:10px">${st.last ? '' : `Your ${isInf(st.mode) ? 'streak' : 'place'} is saved if you leave${st.phase === 'solve' ? ', but the clock keeps running on this puzzle' : ''}.`} Version ${st.version}</p>`); openDialog(`<h2>Table ${st.code}</h2><div class="sheet" style="padding:0"><button class="btn" data-do="help">How to play</button><button class="btn" data-do="feed">Game log</button><a class="btn" href="/log/${st.code}" download>Save game data</a><button class="btn" data-do="leave">Leave table</button></div><p class="small">Version ${st.version}</p>`); },
   close() { $('dlg').close(); },
   leave() { if ($('dlg').open) $('dlg').close(); socket.emit('leave'); },
   async share(b) { const url = b.dataset.link; try { if (navigator.share) await navigator.share({ title: 'Near Enough', text: 'Join my table', url }); else { await navigator.clipboard.writeText(url); toast('Link copied.'); } } catch (e) { if (e.name !== 'AbortError') toast(url); } },
@@ -904,7 +970,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { if (e.target.id === 'rounds') $('roundsn').textContent = e.target.value; });
 document.addEventListener('change', e => { if (e.target.id === 'rounds') socket.emit('rounds', { n: +e.target.value }); });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'code') DO.join(); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'code') DO.join(); if (e.key === 'Enter' && e.target.id === 'savecode') DO.usecode(); });
 render();
 </script>
 </body>

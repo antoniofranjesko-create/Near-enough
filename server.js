@@ -6,7 +6,14 @@ const G = require('./game/engine'), B = require('./game/bots'), S = require('./g
 const VERSION = require('./package.json').version;
 
 const app = express(), server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 120000 });
+const io = new Server(server, { maxHttpBufferSize: 1500000 });
+// Who this browser is, kept in a cookie as well, because some browsers empty a site's own storage after a while.
+const TOKEN = /^[0-9a-f]{32}$/, keepCookie = (q, r, token) => r.setHeader('Set-Cookie', `ne=${token}; Max-Age=34560000; Path=/; HttpOnly; SameSite=Strict${q.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''}`);
+app.get('/me.js', (q, r) => {
+  const t = (/(?:^|;\s*)ne=([0-9a-f]{32})(?:;|$)/.exec(q.headers.cookie || '') || [])[1], site = q.headers['sec-fetch-site'], ours = !site || site === 'same-origin';
+  if (t && ours) keepCookie(q, r, t); r.setHeader('Cache-Control', 'no-store'); r.type('js').send('window.KEPT=' + JSON.stringify(t && ours ? t : null) + ';');
+});
+app.post('/me', express.json({ limit: '1kb' }), (q, r) => { const t = q.body && q.body.token; if (!TOKEN.test(t)) return r.status(400).end(); keepCookie(q, r, t); r.status(204).end(); });
 app.use(express.static(path.join(__dirname, 'public')));
 app.get('/core.js', (q, r) => r.sendFile(path.join(__dirname, 'game', 'core.js')));
 app.get('/version', (q, r) => r.json({ version: VERSION }));   // quick, because Render asks for it all the time
@@ -138,8 +145,11 @@ function backToLobby(room) { clear(room); room.stamp = null; room.game = null; r
 // ---------- playing alone ----------
 // One run per player and mode. The clock is kept here, so closing the page doesn't stop it.
 const runs = new Map(), RUN_IDLE_MS = 24 * 3600000;
-const MODES = ['daily', 'run', 'climb'], modeOf = d => MODES.includes(d.mode) ? d.mode : 'run', boardOf = run => run.mode === 'daily' ? run.seed : run.mode;
-function newRun(mode, token, name, seed) { return { mode, token, name, seed: seed || (mode === 'daily' ? 'daily:' + S.today() : mode + ':' + crypto.randomBytes(9).toString('hex')), i: 0, life: S.R.start, cleared: 0, ms: 0, log: [], rows: [], lines: {}, x: [], phase: null, sub: null, socket: null, timer: null, used: Date.now() }; }
+const MODES = ['daily', 'infinite', 'plain', 'climb'], LONG = ['infinite', 'plain', 'climb'], modeOf = d => MODES.includes(d.mode) ? d.mode : 'infinite', boardOf = run => run.mode === 'daily' ? run.seed : run.mode;
+function newRun(mode, token, name, seed) {
+  seed = seed || (mode === 'daily' ? 'daily:' + S.today() : mode + ':' + crypto.randomBytes(9).toString('hex'));
+  return { mode, token, name, seed, born: Date.now(), i: 0, life: S.start(seed), cleared: 0, clearedMs: 0, ms: 0, log: [], rows: [], lines: {}, x: [], phase: null, sub: null, socket: null, timer: null, used: Date.now() };
+}
 function runNext(run) {
   run.i++; run.sub = run.draft = null; run.x = []; run.result = null; run.p = S.puzzle(run.seed, run.i);
   if (run.p.card.id === 'plain') runSolve(run); else { run.phase = 'intro'; run.deadline = null; }   // read the new rule before the clock starts
@@ -152,21 +162,23 @@ function runScore(run) {
   if (run.phase !== 'solve') return; clearTimeout(run.timer);
   if (!run.sub && run.draft) { const r = S.check(run.p, run.draft); if (!r.err) run.sub = { ...r.sub, auto: true }; }   // never submitted: their nearest number counts
   const g = S.points(run.seed, run.i, run.sub), before = run.life, ms = Math.min(run.total, Math.max(500, Math.round((Date.now() - run.began) * SPEED)));
-  run.life = S.after(before, g.total); run.ms += ms; if (run.life > 0) run.cleared = run.i;
+  run.life = S.after(run.seed, before, g.total); run.ms += ms; if (run.life > 0) { run.cleared = run.i; run.clearedMs = run.ms; }
   run.log.push({ t: run.sub && run.sub.tree, ms, ...(run.x.length ? { x: run.x } : {}) });
   run.result = { ...g, before, after: run.life, sub: run.sub, best: S.best(run.p) };
   run.rows.push({ i: run.i, targets: run.p.targets, card: run.p.card.name, text: run.sub && run.sub.text, value: run.sub && run.sub.value, distance: run.sub && run.sub.distance, total: g.total });
-  run.phase = 'reveal'; run.last = S.ended(run.seed, run.life, run.i); if (run.last) runRecord(run);
+  run.phase = 'reveal'; run.last = S.ended(run.seed, run.life, run.i); if (run.last || S.isInfinite(run.seed)) runRecord(run); keepRun(run);
 }
-function runRecord(run) {   // a solo run that ran out scores 0: counted as a player, but not listed
-  run.saved = boards.add(boardOf(run), run.token, { name: run.name, score: run.life, cleared: run.cleared, ms: run.ms }).catch(e => console.error(e)); }
+// Saved after every puzzle, one save at a time.
+function keepRun(run) { const r = { v: 3, born: run.born, seed: run.seed, log: run.log, name: run.name, cleared: run.cleared, life: run.life, over: !!run.last, stop: !!run.stopped }; run.keeping = Promise.resolve(run.keeping).then(() => boards.saveRun(run.mode, run.token, r)); }
+function runRecord(run) {   // in infinite mode the best streak so far counts, even while it goes on
+  run.saved = boards.add(boardOf(run), run.token, { name: run.name, score: run.life, cleared: run.cleared, ms: S.isInfinite(run.seed) ? run.clearedMs : run.ms }).catch(e => console.error(e)); }
 function runView(run) {
   const p = run.p, hidden = run.phase === 'intro', c = p.card;
   return {
     version: VERSION, solo: true, mode: run.mode, key: run.seed + '/' + run.i, seed: run.seed, round: run.i, rounds: run.mode === 'daily' ? S.R.dailyPuzzles : 0, phase: run.phase, last: !!run.last,
-    you: 'me', players: [{ id: 'me', name: run.name, chips: run.life, online: true }], order: ['me'], life: run.life, start: S.R.start, cleared: run.cleared, ms: run.ms, rules: S.R, bonus: hidden ? null : p.bonus, level: S.level(run.seed, run.i), price: S.price(run.seed, run.i), nextPrice: S.price(run.seed, run.i + 1), nextLevel: S.level(run.seed, run.i + 1), stopped: !!run.stopped,
+    you: 'me', players: [{ id: 'me', name: run.name, chips: run.life, online: true }], order: ['me'], life: run.life, start: S.start(run.seed), born: run.born, cleared: run.cleared, ms: run.ms, rules: { ...S.R, ...S.pay(run.seed, run.i) }, nextPay: S.pay(run.seed, run.i + 1), bonus: hidden ? null : p.bonus, level: S.level(run.seed, run.i), nextLevel: S.level(run.seed, run.i + 1), stopped: !!run.stopped,
     mystery: { id: c.id, name: c.name, rule: c.rule, mods: c.mods }, targets: hidden ? null : p.targets, suit: hidden ? null : p.suit, hand: hidden ? [] : p.hand, handSize: S.HAND, shared: null,
-    left: run.phase === 'solve' ? Math.max(0, run.deadline - Date.now()) : null, total: run.phase === 'solve' ? run.total : null, lines: run.mode === 'daily' ? null : Object.fromEntries(S.LINES(run.seed).map(k => [k, run.lines[k] || 0])), solver: true, done: false, ready: false, feedAt: 0, feed: [],
+    left: run.phase === 'solve' ? Math.max(0, run.deadline - Date.now()) : null, total: run.phase === 'solve' ? run.total : null, lines: !S.LINES(run.seed).length ? null : Object.fromEntries(S.LINES(run.seed).map(k => [k, run.lines[k] || 0])), solver: true, done: false, ready: false, feedAt: 0, feed: [],
     sub: run.sub && { text: run.sub.text, value: run.sub.value, distance: run.sub.distance, cards: run.sub.cards, bonus: run.sub.bonus }, result: run.result, rows: run.phase === 'over' ? run.rows : null,
     log: run.phase === 'reveal' || run.phase === 'over' ? run.log : null, next: S.untilTomorrow(),
   };
@@ -177,33 +189,40 @@ function rebuild(mode, token, name, d) {
   if (d.v !== 3) return null;   // from before the scoring changed
   const seed = String(d.seed || ''); if (mode === 'daily' ? !/^daily:\d{4}-\d\d-\d\d$/.test(seed) || seed !== 'daily:' + S.today() : !new RegExp('^' + mode + ':[0-9a-f]{18}$').test(seed)) return null;
   const r = S.replay(seed, d.log); if (!r) return null;
-  const run = newRun(mode, token, name, seed); Object.assign(run, { i: r.rows.length, life: r.life, cleared: r.cleared, ms: r.ms, last: r.over, lines: r.lines, log: r.rows.map(x => ({ t: x.sub && x.sub.tree, ms: x.ms, ...(x.x.length ? { x: x.x } : {}) })) });
+  const run = newRun(mode, token, name, seed); Object.assign(run, { born: Number.isSafeInteger(d.born) && d.born > 0 ? Math.min(d.born, Date.now()) : 1, i: r.rows.length, life: r.life, cleared: r.cleared, clearedMs: r.clearedMs, ms: r.ms, last: r.over, lines: r.lines, log: r.rows.map(x => ({ t: x.sub && x.sub.tree, ms: x.ms, ...(x.x.length ? { x: x.x } : {}) })) });
   run.rows = r.rows.map(x => { const p = S.puzzle(seed, x.i); return { i: x.i, targets: p.targets, card: p.card.name, text: x.sub && x.sub.text, value: x.sub && x.sub.value, distance: x.sub && x.sub.distance, total: x.gain.total }; });
-  if (run.i) { const x = r.rows[run.i - 1]; run.p = x.p; run.sub = x.sub; run.phase = 'reveal'; run.result = { ...x.gain, before: run.i > 1 ? r.rows[run.i - 2].life : S.R.start, after: run.life, sub: x.sub, best: S.best(run.p) }; }
-  if (d.stop && mode !== 'daily' && run.i && !run.last) { run.last = run.stopped = true; run.phase = 'over'; }
-  if (run.last) runRecord(run);
+  if (run.i) { const x = r.rows[run.i - 1]; run.p = x.p; run.sub = x.sub; run.phase = 'reveal'; run.result = { ...x.gain, before: run.i > 1 ? r.rows[run.i - 2].life : S.start(seed), after: run.life, sub: x.sub, best: S.best(run.p) }; }
+  if (d.stop && mode === 'climb' && run.i && !run.last) { run.last = run.stopped = true; run.phase = 'over'; }
+  if (run.last || S.isInfinite(seed) && run.cleared) runRecord(run);
   return run;
 }
+// The newest of two saves: the run that began later, or the same run with more answers.
+const newer = (a, b) => !b ? a : !a ? b : a.seed === b.seed ? ((b.log || []).length > (a.log || []).length ? b : a) : (b.born || 0) > (a.born || 0) ? b : a;
 setInterval(() => { for (const [k, r] of runs) if (Date.now() - r.used > RUN_IDLE_MS && !r.socket) { clearTimeout(r.timer); runs.delete(k); } }, 3600000).unref();
 
+const tries = [];   // when save codes were tried, by anyone
 io.on('connection', socket => {
-  let room = null, seat = null, run = null;
+  let room = null, seat = null, run = null, mine = 0;
   const fail = m => socket.emit('oops', m);
   const attach = (r, s) => { if (s.socket && s.socket !== socket) { s.socket.emit('replaced'); s.socket.disconnect(true); } room = r; seat = s; s.socket = socket; s.fed = 0; clearTimeout(r.emptyTimer); clearTimeout(s.dropTimer); };
   const on = (name, fn) => socket.on(name, d => { const bad = e => { console.error(name, e); fail('Something went wrong. Try that again.'); }; try { const r = fn(d && typeof d === 'object' ? d : {}); if (r && r.catch) r.catch(bad); } catch (e) { bad(e); } });
 
   const create = d => { const r = { code: newCode(), seats: [], game: null, timers: [], ready: new Set(), maxBet: cfg.maxBet, mode: cfg.mode, rounds: cfg.rounds }; rooms[r.code] = r; attach(r, addSeat(r, d, socket)); };
   // playing alone
-  const tokenOf = d => /^[0-9a-f]{32}$/.test(d.token) ? d.token : null;
+  const tokenOf = d => TOKEN.test(d.token) ? d.token : null;
   const dropRun = () => { if (run && run.socket === socket) run.socket = null; run = null; };
   const hold = r => { dropRun(); if (r.socket && r.socket !== socket) r.socket.emit('replaced'); run = r; r.socket = socket; runs.set(r.mode + ':' + r.token, r); };
   // start: begin, or carry on with a run that isn't finished. d.saved = { seed, log } from the device.
   on('alone', async d => {
-    const mode = modeOf(d), token = tokenOf(d); if (room || !token) return;
+    const mode = modeOf(d), token = tokenOf(d); if (room || !token) return; const k = mode + ':' + token;
     // resume means the page lost its connection, so carry on whatever it was showing
     const stale = r => r && !d.resume && (mode === 'daily' ? r.seed !== 'daily:' + S.today() : r.last);
-    let r = runs.get(mode + ':' + token); if (stale(r)) r = null;
-    if (!r && d.saved) { r = rebuild(mode, token, plainName(d.name), d.saved); if (stale(r)) r = null; }
+    let r = runs.get(k); if (stale(r)) r = null;
+    if (d.fresh && mode !== 'daily') { if (r) { clearTimeout(r.timer); r.phase = 'over'; r.last = true; } r = newRun(mode, token, plainName(d.name)); keepRun(r); }   // the page has asked them twice
+    if (!r) {
+      const kept = (await boards.savedRuns(token, [mode]))[0], own = d.saved && typeof d.saved === 'object' && Array.isArray(d.saved.log) ? d.saved : null, first = newer(kept, own); if (runs.get(k) && !stale(runs.get(k))) r = runs.get(k);
+      for (const x of r ? [] : [first, first === kept ? own : kept]) if (x && !r) { r = rebuild(mode, token, plainName(d.name || x.name), x); if (r && stale(r)) { r = null; break; } }   // a finished run is not undone by an older save
+    }
     if (!r && mode === 'daily' && await boards.get('daily:' + S.today(), token)) return socket.emit('played');
     if (!r) { if (d.resume) return socket.emit('rejoinFail'); r = newRun(mode, token, plainName(d.name)); }
     if (d.name && !r.last) r.name = plainName(d.name);
@@ -212,12 +231,27 @@ io.on('connection', socket => {
   // scores this device remembers, in case the server has forgotten them
   on('remember', d => {
     const token = tokenOf(d); if (!token || !Array.isArray(d.runs)) return;
-    for (const x of d.runs.slice(0, 3)) { if (!x || typeof x !== 'object') continue; const mode = modeOf(x), mine = runs.get(mode + ':' + token); if (mine && mine.seed === x.seed) continue; const r = rebuild(mode, token, plainName(x.name), x); if (r && mode === 'daily' && !mine) runs.set(mode + ':' + token, r); }
+    for (const x of d.runs.slice(0, 4)) { if (!x || typeof x !== 'object') continue; const mode = modeOf(x), mine = runs.get(mode + ':' + token); if (mine && mine.seed === x.seed) continue; const r = rebuild(mode, token, plainName(x.name), x); if (r && mode === 'daily' && !mine) runs.set(mode + ':' + token, r); }
+  });
+  // What this player has going, for the home screen: { mode: { cleared, life, born, over, best } }
+  on('mine', async d => {
+    const token = tokenOf(d); if (!token) return; const kept = await boards.savedRuns(token, LONG), out = {}; let name = '';
+    for (let i = 0; i < LONG.length; i++) { const m = LONG[i], live = runs.get(m + ':' + token), x = live || kept[i], b = await boards.get(m, token); if (x && x.name) name = name || x.name; out[m] = { ...(x ? { cleared: x.cleared, life: x.life, born: x.born, n: x.log.length, over: !!(live ? live.last : x.over) } : { over: true }), best: b ? b.cleared : 0 }; }
+    socket.emit('mine', { runs: out, name, lasting: boards.lasting });
+  });
+  // save codes: one per player, to carry on from another phone
+  on('code', async d => { const token = tokenOf(d); if (!token) return; let code = null; if (boards.lasting) try { code = await boards.codeFor(token); } catch (e) { console.error(e.message); } socket.emit('code', { code }); });
+  on('useCode', async d => {
+    const code = String(d.code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), now = Date.now(); while (tries.length && now - tries[0] > 60000) tries.shift();
+    if (code.length !== 10) return socket.emit('coded', { error: 'A save code has 10 letters and numbers.' });
+    if (++mine > 10 || tries.length >= 60) return socket.emit('coded', { error: 'Too many tries. Wait a minute, then reload the page.' }); tries.push(now);
+    let token = null; try { token = await boards.tokenFor(code); } catch (e) { return socket.emit('coded', { error: 'Can’t reach the saved games right now. Try again soon.' }); }
+    socket.emit('coded', token ? { token } : { error: 'No player has that code. Check it and try again.' });
   });
   on('board', async d => {
-    const token = tokenOf(d), day = S.today(d.which === 'yesterday' ? Date.now() - 86400000 : Date.now()), which = ['daily', 'yesterday', 'run', 'climb'].includes(d.which) ? d.which : 'daily';
+    const token = tokenOf(d), day = S.today(d.which === 'yesterday' ? Date.now() - 86400000 : Date.now()), which = ['yesterday', ...MODES].includes(d.which) ? d.which : 'daily';
     if (run && run.saved) await run.saved;
-    socket.emit('board', { which, day, next: S.untilTomorrow(), puzzles: S.R.dailyPuzzles, ...await boards.view(which === 'run' || which === 'climb' ? which : 'daily:' + day, token) });
+    socket.emit('board', { which, day, next: S.untilTomorrow(), puzzles: S.R.dailyPuzzles, ...await boards.view(LONG.includes(which) ? which : 'daily:' + day, token) });
   });
   function runAct(d) {
     if (d.type === 'submit' && run.phase === 'solve') { if (d.tree === null) run.sub = null; else { const r = S.check(run.p, d.tree); if (r.err) return fail(r.err); run.sub = r.sub; } }
@@ -229,7 +263,7 @@ io.on('connection', socket => {
     else if (d.type === 'done' && run.phase === 'solve') { if (run.sub) runScore(run); }
     else if (d.type === 'ready' && run.phase === 'intro') runSolve(run);
     else if (d.type === 'ready' && run.phase === 'reveal') { if (run.last) run.phase = 'over'; else runNext(run); }
-    else if (d.type === 'stop' && run.mode !== 'daily' && run.phase === 'reveal' && !run.last) { run.last = run.stopped = true; run.phase = 'over'; runRecord(run); }   // only between puzzles
+    else if (d.type === 'stop' && run.mode === 'climb' && run.phase === 'reveal' && !run.last) { run.last = run.stopped = true; run.phase = 'over'; runRecord(run); keepRun(run); }   // only between puzzles
     else return;
     sendRun(run);
   }

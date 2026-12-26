@@ -228,10 +228,10 @@
   }
 
   // Playing alone: what an answer is worth. r = the solo settings; a = { distance, cards, bonus } or null for no answer.
-  function soloPoints(r, a, hand, price) {
+  function soloPoints(r, a, hand) {
     const d = a ? a.distance : null, close = d !== null && d <= r.near.length;
-    const hit = d === 0 ? r.exact : close ? r.near[d - 1] : -Math.min(r.maxLoss, d === null ? r.maxLoss : d), spare = close ? (hand - a.cards) * r.spare : 0, bonus = close && a.bonus ? r.bonus : 0;
-    return { hit, spare, bonus, price: price || 0, worth: hit + spare + bonus, total: hit + spare + bonus - (price || 0) };
+    const hit = d === 0 ? r.exact : close ? r.near[d - 1] : -(d === null ? r.maxLoss : Math.min(r.maxLoss, d * r.miss)), spare = close ? (hand - a.cards) * r.spare : 0, bonus = close && a.bonus ? r.bonus : 0;
+    return { hit, spare, bonus, total: hit + spare + bonus };
   }
 
   return { soloPoints, calc, evaluate, finalCheck, combo, COMBO, distance, rankKey, cmp, text, lastCard, best, hint, SIGN };

@@ -10,8 +10,8 @@ module.exports = {
   },
   lastRoundTimes: 2,     // points mode: the last round is worth this many times as much
   lateBlindTimes: 1,     // betting mode: blinds in the last two rounds are this many times as big
-  // Lifelines, once each per game: an extra big or small card, the next move, or a look at a rival. Not in betting mode or the daily puzzles.
-  lifelines: { points: ['big', 'small', 'hint', 'peek'], solo: ['big', 'small', 'hint'] }, peekSeconds: 10,
+  // Lifelines, once each per game: an extra big or small card, the next move, or a look at a rival. Not in betting mode, the daily puzzles or infinite mode.
+  lifelines: { points: ['big', 'small', 'hint', 'peek'], climb: ['big', 'small', 'hint'] }, peekSeconds: 10,
   minRounds: 3, maxRounds: 12,   // the host picks in the lobby
   rounds: 6, startingChips: 10,
   // two decks, [value, copies per suit]: 48 small cards and 16 big ones. A deck too small for the table is doubled (big cards, from 9 players)
@@ -32,16 +32,27 @@ module.exports = {
   // Playing alone. You start with some points, and every puzzle takes some away or gives some back.
   solo: {
     start: 30, dailyPuzzles: 5,
-    exact: 25, near: [15, 10, 7, 4, 2],    // exact, then 1, 2, 3, 4 and 5 away. Further: lose 1 per 1 away
+    exact: 25, near: [15, 10, 7, 4, 2],    // exact, then 1, 2, 3, 4 and 5 away
+    miss: 1,                               // further away than that: lose this much for each 1 away
     maxLoss: 25,                           // the most one puzzle can take, and what no answer costs
     spare: 3, bonus: 5,                    // within 5: for each card left out, and for using the marked card in a Bonus card round
     twists: ['max3', 'exact4', 'all5', 'mix', 'slide', 'maths', 'under', 'two', 'bonus'], // mystery cards on puzzles 3, 5, 7...
-    priceEvery: 1,                         // solo run: the price to play is 1, and goes up by 1 every puzzle
+    // Infinite mode: how it gets harder is in public/ranks.js, next to the titles.
+    infinite: { start: 50, most: 100 },    // points to start with, and the most you can hold
     // Climb: 10 levels. steps: how many steps the easiest exact answer takes. gap: how far off the best 1-step answer is, at least.
-    perLevel: 3, levelPrice: 3,            // the price to play is 3 x the level
+    // pay: [exact, [1 away, 2 away...], what each 1 further away costs, the most you can lose]
+    perLevel: 3,
     levels: [
-      { steps: [1], seconds: 90 }, { steps: [1, 2], seconds: 90 }, { steps: [1, 2], seconds: 90, twist: true }, { steps: [2], seconds: 80 }, { steps: [2], seconds: 80, twist: true },
-      { steps: [2, 3], gap: 2, seconds: 70 }, { steps: [3], gap: 2, seconds: 70, twist: true }, { steps: [3], gap: 3, seconds: 60 }, { steps: [3, 4], gap: 3, seconds: 60, twist: true }, { steps: [4], gap: 4, seconds: 45, twist: true },
+      { steps: [1], seconds: 90, pay: [25, [15, 10, 7, 4, 2], 1, 25] },
+      { steps: [1, 2], seconds: 90, pay: [25, [12, 8, 5, 2], 2, 25] },
+      { steps: [1, 2], seconds: 90, twist: true, pay: [22, [10, 6, 3], 3, 30] },
+      { steps: [2], seconds: 80, pay: [20, [8, 4], 4, 30] },
+      { steps: [2], seconds: 80, twist: true, pay: [20, [6, 3], 5, 35] },
+      { steps: [2, 3], gap: 2, seconds: 70, pay: [18, [5, 2], 6, 35] },
+      { steps: [3], gap: 2, seconds: 70, twist: true, pay: [16, [4], 7, 40] },
+      { steps: [3], gap: 3, seconds: 60, pay: [14, [2], 8, 40] },
+      { steps: [3, 4], gap: 3, seconds: 60, twist: true, pay: [12, [], 9, 45] },
+      { steps: [4], gap: 4, seconds: 45, twist: true, pay: [10, [], 10, 50] },
     ],
   },
 
