@@ -44,7 +44,7 @@ h1,h2,p{margin:0}
 .seats li{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:10px;padding:8px 14px;min-height:50px;font-weight:600}
 
 /* table */
-.st-intro{--stage:#5E3CA6}.st-bet,.st-bet2,.st-auction{--stage:#187044}.st-callit,.st-pass,.st-claim{--stage:#A84600}.st-solve{--stage:#1659B5}.st-reveal{--stage:#B3203A}.st-over{--stage:#14213D}
+.st-intro{--stage:#5E3CA6}.st-bet,.st-bet2,.st-auction{--stage:#187044}.st-callit,.st-pass,.st-claim{--stage:#A84600}.st-solve{--stage:#1659B5}.st-reveal{--stage:#B3203A}.st-over{--stage:#14213D}.st-reveal.gain{--stage:#187044}.st-reveal.even{--stage:#46556F}
 #frame{position:fixed;top:0;bottom:0;left:50%;width:100%;max-width:560px;transform:translateX(-50%);border:6px solid var(--stage);pointer-events:none;z-index:9}
 .banner{background:var(--stage);color:#fff;padding:6px 16px 9px}
 .steps{display:flex;gap:5px;list-style:none;margin:0 0 4px;padding:0;font-size:13px;font-weight:600}
@@ -148,7 +148,7 @@ h1,h2,p{margin:0}
 .ladder{display:flex;gap:4px;margin-bottom:10px}.ladder span{flex:1;background:var(--paper);border-radius:8px;text-align:center;padding:6px 1px;font-size:12.5px;font-weight:600;white-space:nowrap}.ladder b{display:block;font:700 23px/1.05 var(--num)}.ladder .x{background:var(--tape);flex:1.35}
 .foot{position:sticky;bottom:-18px;background:#fff;margin:14px -4px -18px;padding:10px 4px 18px}
 .tries{display:flex;gap:8px}.tries>div{flex:1;min-width:0;background:#fff;border:2px solid var(--line);border-radius:10px;padding:6px 12px 7px;font-weight:600;line-height:1.2}.tries span,.tries small{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tries small{font-size:14px;color:var(--soft)}.tries b{display:block;font:700 40px/1 var(--num);margin:1px 0}.tries b i{font:600 16px/1 Barlow,system-ui,sans-serif}.tries.words b{font-size:34px;line-height:1.15;white-space:nowrap}.tries .sub{border-color:var(--ink)}.tries .up{background:var(--tape2);border-color:var(--ink)}.tries .up small{color:var(--ink);font-weight:700}.tries .down b{color:var(--soft)}
-@media (max-height:700px){.newtitle{gap:5px}.newtitle .badge{width:124px;height:124px}.tries+p,.st-solve .score,.st-solve .steps,.st-solve .lvl{display:none}.tries.words b{font-size:27px}.tries.words>div{padding:4px 10px}}
+@media (max-height:700px){.newtitle{gap:5px}.newtitle .badge{width:124px;height:124px}.tries+p,.st-solve .score,.st-solve .steps,.st-solve .lvl{display:none}.st-solve .banner{padding:0;height:0}.tries.words b{font-size:27px}.tries.words>div{padding:4px 10px}}
 .legend summary{min-height:44px;display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;list-style:none}.legend summary::-webkit-details-marker{display:none}.legend summary::after{content:'';width:9px;height:9px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-2px,-2px)}.legend[open] summary::after{transform:rotate(-135deg) translate(-3px,-3px)}
 .legend>div{background:#fff;border-radius:10px;padding:10px 12px}dialog .legend>div{padding:4px 0}.legend p+p{margin-top:8px}
 .tile.star{position:relative;outline:4px solid var(--ink);outline-offset:-4px}.tile.star::after{content:'\2605\FE0E';position:absolute;bottom:5px;right:5px;font-size:18px;line-height:1}
@@ -161,7 +161,7 @@ h1,h2,p{margin:0}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);cursor:pointer}.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--soft)}
 .steps.many{gap:3px}.seg.four .btn{padding:8px 2px;font-size:14.5px}
 .links{display:flex;justify-content:space-between;gap:12px}.stack{display:grid;gap:8px}.mid{text-align:center}.badge{flex:none;display:block}
-.lvl{display:flex;align-items:center;gap:10px;margin-bottom:8px;line-height:1.2}.lvl b,.lvl span{display:block}.lvl b{font-size:17px}.lvl span{font-size:14px;font-weight:500;opacity:.85}
+.lvl{display:flex;align-items:center;gap:10px;margin-bottom:8px;line-height:1.2}.lvl b,.lvl span{display:block}.lvl b{font-size:17px}.lvl i{font:500 14px/1 Barlow,system-ui,sans-serif;margin-left:10px;opacity:.85}.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.lvl span{font-size:14px;font-weight:500;opacity:.85}
 .title{display:flex;align-items:center;gap:16px;margin-bottom:12px}.title h2{margin-bottom:4px}.title b,.title span{display:block}
 .newtitle{display:grid;justify-items:center;gap:8px;text-align:center;font-weight:600;margin-bottom:8px}.newtitle h2{font-size:38px;margin:0}.newtitle b{font:700 26px/1 var(--num)}
 .titles{list-style:none;margin:0;padding:0!important}.titles li{display:flex;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}.titles b{flex:1;line-height:1.2}.titles span{font:700 24px/1 var(--num)}.titles .off{color:var(--soft)}
@@ -363,7 +363,7 @@ function deckHtml() {
   let h = `<div class="tiles ${st.hand.length > 5 ? 'more' : ''}" style="--n:${Math.max(5, st.hand.length)}">` + ws.tiles.map((t, i) => {
     const on = (i === ws.sel ? ' sel' : '') + (hinted && hinted.ids.includes(i) && hinted.sig === tableSig() ? ' hinted' : '');
     if (t.ids.length === 1) { const c = cardOf(t.ids[0]); return `<button class="tile${on}${newCards.has(c.id) ? ' new' : ''}${st.bonus === c.id ? ' star' : ''}" data-tile="${i}" aria-pressed="${!!on}" aria-label="${cardLabel(c)}${st.shared && st.shared.id === c.id ? ', shared card' : ''}${st.bonus === c.id ? ', bonus card' : ''}"><span class="${c.s}">${c.v}</span><span class="s ${c.s}">${GLYPH[c.s]}</span></button>`; }
-    return `<button class="tile made${on}" data-tile="${i}" aria-pressed="${!!on}" aria-label="${t.value}, made from ${esc(Core.text(t.tree, cards()))}"><span>${t.value}</span><span class="mini">${t.ids.map(i => { const c = cardOf(i); return `<span class="${c.s}">${c.v}${GLYPH[c.s]}${st.bonus === i ? '★' : ''}</span>`; }).join(' ')}</span></button>`;
+    return `<button class="tile made${on}" data-tile="${i}" aria-pressed="${!!on}" aria-label="${t.value}, made from ${esc(Core.steps(Core.text(t.tree, cards())).join(', '))}"><span>${t.value}</span><span class="mini">${t.ids.map(i => { const c = cardOf(i); return `<span class="${c.s}">${c.v}${GLYPH[c.s]}${st.bonus === i ? '★' : ''}</span>`; }).join(' ')}</span></button>`;
   }).join('') + '</div>';
   if (st.phase === 'intro') return h + introActs();
   const betting = ['bet', 'auction'].includes(st.phase) && st.turn === st.you, acts = () => st.phase === 'bet' ? betActs() : bidActs();
@@ -373,7 +373,7 @@ function deckHtml() {
   let left = m.noJoin ? 'Tap a card, a sign, then another card.' : 'Tap two cards to put them in a row, or use a sign between.', right = '', err = null;
   if (t) {
     const e = Core.evaluate(t.tree, cards(), m), used = e.used || [];
-    left = ws.op ? `${t.value} ${Core.SIGN[ws.op]} …` : esc(Core.text(t.tree, cards())) + (t.tree.n ? '' : ' = ' + t.value);
+    left = ws.op ? `${t.value} ${Core.SIGN[ws.op]} …` : esc(Core.steps(Core.text(t.tree, cards())).pop());
     const k = Core.combo(used), d = Core.distance(t.value, st.targets); right = [solving ? '' : away(d), plural(used.length, 'card'), st.solo ? '' : Core.COMBO[k]].filter(Boolean).join(' · ');
     err = Core.finalCheck(e, m, st.targets);
   }
@@ -381,11 +381,17 @@ function deckHtml() {
   if (t || solving) h += `<div class="live"><span>${left}</span>${lines ? `<button class="btn life" data-do="lifelines" ${leftOver ? '' : 'disabled'}>Lifelines: ${leftOver}</button>` : `<span>${right}</span>`}</div>`;
   if (betting) h += acts();
   if (solving) {
-    const same = t && st.sub && Core.text(t.tree, cards()) === st.sub.text;
-    h += `<div class="acts"><button class="btn tape" data-do="submit" ${!t || err || same || ws.op ? 'disabled' : ''}>${same ? 'Submitted' : t && !err ? (st.sub ? 'Change to ' : 'Submit ') + t.value : err && t ? esc(err) : 'Submit'}</button>
-      ${!st.sub ? '' : `<button class="btn ${st.done ? 'go' : ''}" data-do="done" aria-pressed="${st.done}" ${st.lateDue ? 'disabled' : ''}>${st.done ? 'Waiting…' : st.solo ? 'Lock in ' + st.sub.value : 'I’m done'}</button>`}</div>`;
+    const same = t && st.sub && Core.text(t.tree, cards()) === st.sub.text, keep = st.sub && !(t && !err && !same && !ws.op && beatsSub(t) >= 0);   // the main button is always the better answer
+    h += `<div class="acts"><button class="btn ${keep ? '' : 'tape'}" data-do="submit" ${!t || err || same || ws.op ? 'disabled' : ''}>${same ? 'Submitted' : t && !err ? (st.sub ? 'Change to ' : 'Submit ') + t.value : err && t ? esc(err) : 'Submit'}</button>
+      ${!st.sub ? '' : `<button class="btn ${st.done ? 'go' : keep ? 'tape' : ''}" data-do="done" aria-pressed="${st.done}" ${st.lateDue ? 'disabled' : ''}>${st.done ? 'Waiting…' : st.solo ? 'Lock in ' + st.sub.value : 'I’m done'}</button>`}</div>`;
   }
   return h;
+}
+// Is this number better than the submitted one? 1 yes, -1 no (or no gain), 0 can't tell.
+function beatsSub(t) {
+  const e = Core.evaluate(t.tree, cards(), st.mystery.mods), d = Core.distance(e.value, st.targets), n = e.used.length, s = st.sub;
+  if (st.solo) return Core.soloPoints(st.rules, { distance: d, cards: n, bonus: e.used.some(c => c.id === st.bonus) }, st.handSize).total > Core.soloPoints(st.rules, s, st.handSize).total ? 1 : -1;
+  if (d !== s.distance) return d < s.distance ? 1 : -1; if (n !== s.cards) return n < s.cards === !st.mystery.mods.moreCards ? 1 : -1; return st.mode === 'points' ? -1 : 0;
 }
 // Only touch the page where something changed, so a tap is never lost to someone else's move.
 function put(id, html) { const n = $(id); if (n && n._html !== html) { n._html = html; n.innerHTML = html; } if (n) n.hidden = !html; }
@@ -424,14 +430,14 @@ function bannerHtml() {
     auction: ['Auction round'],
     callit: ['Backing round'],
     pass: ['Passing round'],
-    solve: [aim()], claim: [st.mystery.mods.claim && st.mystery.mods.claim.top > 1 ? `Are you in the top ${st.mystery.mods.claim.top}?` : 'Are you closest?'], reveal: ['Results'], over: ['Final scores'],
+    solve: [''], claim: [st.mystery.mods.claim && st.mystery.mods.claim.top > 1 ? `Are you in the top ${st.mystery.mods.claim.top}?` : 'Are you closest?'], reveal: ['Results'], over: ['Final scores'],
   }[s.phase], all = stages(), at = all.indexOf(s.phase);
-  return (s.phase === 'over' ? '' : `<ol class="steps">${all.map((x, i) => `<li class="${i < at ? 'was' : i === at ? 'now' : ''}" ${i === at ? 'aria-current="step"' : ''}>${STAGE[x]}</li>`).join('')}</ol>`) + `<h2>${T[0]}</h2>${T[1] ? `<p>${T[1]}</p>` : ''}`;
+  return (s.phase === 'over' ? '' : `<ol class="steps">${all.map((x, i) => `<li class="${i < at ? 'was' : i === at ? 'now' : ''}" ${i === at ? 'aria-current="step"' : ''}>${STAGE[x]}</li>`).join('')}</ol>`) + (T[0] ? `<h2>${T[0]}</h2>` : `<h2 class="vh">${aim()}</h2>`) + `${T[1] ? `<p>${T[1]}</p>` : ''}`;
 }
 const chipRow = n => n ? `<span class="chips" role="img" aria-label="${plural(n, 'chip')} in">${'<i></i>'.repeat(Math.min(n, 5))}${n}</span>` : '';
 // Who has what, on one line. The full betting table only appears while people are betting.
 function scoreHtml() {
-  if (st.solo) return soloScore();
+  if (st.solo) return '';   // the header and banner already say it
   const s = st, me = s.players.find(p => p.id === s.you), rest = s.players.filter(p => p !== me);
   if (s.players.length > 6) {
     const place = 1 + rest.filter(p => p.chips > me.chips).length, top = s.players.reduce((a, b) => b.chips > a.chips ? b : a), off = rest.filter(p => !p.online).length, pot = s.mode === 'betting' && s.phase !== 'reveal';
@@ -478,7 +484,7 @@ function stageHtml() {
     case 'intro': if (st.mode === 'points') return `<h2>${st.ready ? 'You’re ready' : 'Ready?'}</h2><p style="font-size:18px">Your cards and the target appear when everyone is ready.</p>`;
       return `<p class="kicker" style="font-weight:600">This round’s mystery card</p><h2 style="font-size:40px">${esc(st.mystery.name)}</h2><p style="font-size:18px">${esc(st.mystery.rule)}</p>` + (!st.big ? '' : st.ready ? `<p><b>${st.choice ? 'You’re playing.' : 'You’re sitting out.'}</b> Waiting for the others.</p>` : '<p>Look at your cards and the target, then decide.</p>');
     case 'bet': case 'bet2': {
-      if (!mine) return waiting + (me.folded ? `<p>${out}</p>` : st.phase === 'bet2' && st.sub ? `<p>Your answer is locked: ${esc(st.sub.text)}${st.sub.text === String(st.sub.value) ? '' : ' = ' + st.sub.value}, ${away(st.sub.distance)}</p>` : '');
+      if (!mine) return waiting + (me.folded ? `<p>${out}</p>` : st.phase === 'bet2' && st.sub ? `<p>Your answer is locked: ${sum(st.sub)}, ${away(st.sub.distance)}</p>` : '');
       const owe = Math.min(me.chips, st.toMatch - me.put);
       return `<p style="font-size:19px;font-weight:600">${owe > 0 ? plural(owe, 'chip') + ' to stay in.' : 'You can check for free.'}${st.phase === 'bet2' ? (st.sub ? ' You’re ' + away(st.sub.distance).replace('exact!', 'exact') + '.' : ' You have no answer, but nobody knows that.') : ''}</p>`;
     }
@@ -490,7 +496,7 @@ function stageHtml() {
     case 'callit':
       if (!mine) return waiting + '<p>Choosing who to back.</p>';
       return `<h2>Who will win?</h2><p>Put 1 chip on another player. If they win you collect ${st.players.filter(p => !p.folded).length}.</p><div class="acts" style="flex-wrap:wrap">${st.players.filter(p => !p.folded && p.id !== st.you).map(p => `<button class="btn tape" data-back="${p.id}">${esc(p.name)}</button>`).join('')}<button class="btn" data-back="">Nobody</button></div>`;
-    case 'claim': return `<p style="font-size:19px;font-weight:600">${st.sub ? `Your answer: ${esc(st.sub.text)}${st.sub.text === String(st.sub.value) ? '' : ' = ' + st.sub.value}, ${away(st.sub.distance)}` : 'You have no answer.'}</p><p>Say yes and you score ${st.mystery.mods.claim.win} extra if you’re ${st.mystery.mods.claim.top > 1 ? 'in the top ' + st.mystery.mods.claim.top : 'closest'}, but lose ${st.mystery.mods.claim.lose} if you’re not.</p>`;
+    case 'claim': return `<p style="font-size:19px;font-weight:600">${st.sub ? `Your answer: ${sum(st.sub)}, ${away(st.sub.distance)}` : 'You have no answer.'}</p><p>Say yes and you score ${st.mystery.mods.claim.win} extra if you’re ${st.mystery.mods.claim.top > 1 ? 'in the top ' + st.mystery.mods.claim.top : 'closest'}, but lose ${st.mystery.mods.claim.lose} if you’re not.</p>`;
     case 'pass':
       if (me.folded) return `<h2>Passing cards</h2><p>${out}</p>`;
       return st.passed ? '<h2>Card chosen</h2><p>Waiting for the others.</p>' : `<h2>Pass a card right</h2><p>Pick one below.</p><button class="btn go" data-do="pass" ${pickId ? '' : 'disabled'}>Pass this card</button>`;
@@ -505,6 +511,8 @@ function stageHtml() {
   }
   return '';
 }
+const sum = (x, gap = ', ') => Core.steps(x.text).map(esc).join(gap);   // an answer, step by step
+const howWent = s => { const r = s.result || {}, mine = (r.rows || []).find(x => x.id === s.you), n = s.solo ? r.total : s.mode === 'points' ? mine && mine.points : r.wins && r.wins[s.you]; return n > 0 ? 'gain' : n < 0 ? 'lose' : 'even'; };
 const signed = n => n < 0 ? '−' + -n : n ? '+' + n : '0';
 function revealHtml() {
   const r = st.result;
@@ -522,7 +530,7 @@ function revealHtml() {
     h += `<div class="line anim" style="height:${78 + top * 22}px" aria-hidden="true"><div class="mid"></div><span class="goalmark">Target${st.targets.length > 1 ? '' : ' ' + st.targets[0]}</span><div class="ticks"></div>${tags.map((t, i) => `<span class="mark" style="left:${t.pos}%;--from:${t.side < 0 ? 0 : 100}%;bottom:${22 + t.up * 22}px;z-index:${9 - t.up};animation-delay:${(tags.length - 1 - i) * .25}s">${who(t.x.id)}</span>`).join('')}${rows.filter(x => !shown.includes(x)).map(x => `<i class="dot" style="left:${50 + (x.value < near(x.value) ? -1 : 1) * Math.sqrt(x.distance / Math.max(max, 12)) * 38}%"></i>`).join('')}</div>`;
   }
   const more = r.rows.length > 6;   // big tables: one line each, tap for the cards
-  h += `<ol class="res ${more ? 'table' : ''}">` + r.rows.map(x => { const full = (x.none ? `<div class="a"><span>${who(x.id)}</span><span>${points && x.points ? signed(x.points) : 'No answer'}</span></div><div class="b">${handHtml(x.hand, [])}</div>` : `<div class="a"><span>${points ? `<span class="place">${x.place}</span>` : ''}${who(x.id)}</span>${points ? `<span class="gain">${signed(x.points)}</span>` : `<span>${r.wins[x.id] ? 'Wins ' + r.wins[x.id] : away(x.distance)}</span>`}</div><div class="b">${points || r.wins[x.id] ? `<b>${away(x.distance)}</b>` : ''}${x.auto ? `<span>${x.id === st.you ? 'You didn’t submit, so your nearest number counted' : 'Not submitted, nearest number counted'}</span>` : ''}<b>${esc(x.text)}${x.text === String(x.value) ? '' : ' = ' + x.value}</b><span>${handHtml(x.hand, x.used.map(c => c.id))}</span><span>${[plural(x.cards, 'card'), x.secs ? plural(x.secs, 'second') : '', x.lines && x.lines.length ? 'used ' + x.lines.map(k => LIFE[k][0].toLowerCase()).join(', ') : '', Core.COMBO[x.combo], x.suited ? x.suited + ' in ' + SUIT[st.suit] : ''].filter(Boolean).join(' · ')}</span></div>`) + (points && x.parts.length && (x.parts.length > 1 || x.parts[0][0] !== 'Place') ? `<div class="b"><span>${x.parts.map(p => p[0] + ' ' + signed(p[1])).join(', ')}</span></div>` : ''), cls = r.winners.includes(x.id) && !r.auctionFail ? 'win' : '', fold = more && !r.winners.includes(x.id) && x.id !== st.you, k = full.indexOf('</div>') + 6;
+  h += `<ol class="res ${more ? 'table' : ''}">` + r.rows.map(x => { const full = (x.none ? `<div class="a"><span>${who(x.id)}</span><span>${points && x.points ? signed(x.points) : 'No answer'}</span></div><div class="b">${handHtml(x.hand, [])}</div>` : `<div class="a"><span>${points ? `<span class="place">${x.place}</span>` : ''}${who(x.id)}</span>${points ? `<span class="gain">${signed(x.points)}</span>` : `<span>${r.wins[x.id] ? 'Wins ' + r.wins[x.id] : away(x.distance)}</span>`}</div><div class="b">${points || r.wins[x.id] ? `<b>${away(x.distance)}</b>` : ''}${x.auto ? `<span>${x.id === st.you ? 'You didn’t submit, so your nearest number counted' : 'Not submitted, nearest number counted'}</span>` : ''}<b>${sum(x, '<br>')}</b><span>${handHtml(x.hand, x.used.map(c => c.id))}</span><span>${[plural(x.cards, 'card'), x.secs ? plural(x.secs, 'second') : '', x.lines && x.lines.length ? 'used ' + x.lines.map(k => LIFE[k][0].toLowerCase()).join(', ') : '', Core.COMBO[x.combo], x.suited ? x.suited + ' in ' + SUIT[st.suit] : ''].filter(Boolean).join(' · ')}</span></div>`) + (points && x.parts.length && (x.parts.length > 1 || x.parts[0][0] !== 'Place') ? `<div class="b"><span>${x.parts.map(p => p[0] + ' ' + signed(p[1])).join(', ')}</span></div>` : ''), cls = r.winners.includes(x.id) && !r.auctionFail ? 'win' : '', fold = more && !r.winners.includes(x.id) && x.id !== st.you, k = full.indexOf('</div>') + 6;
     return `<li class="${cls}">` + (fold ? `<details><summary>${full.slice(0, k).replace('<div class="a">', '<span class="a">').replace(/<\/div>$/, '</span>')}</summary>${full.slice(k)}</details>` : full) + '</li>'; }).join('') + '</ol>';
   if (r.notes.length) h += '<ul class="notes">' + r.notes.map(n => `<li>${esc(n)}</li>`).join('') + '</ul>';
   if (st.hand.length + (st.shared ? 1 : 0) >= st.handSize) { if (!best) askBest(); h += `<p id="best" class="small">${bestText()}</p>`; }
@@ -533,7 +541,7 @@ function askBest() {
   best = { id: st.round }; if (!worker) { try { worker = new Worker('/worker.js'); worker.onmessage = e => { if (st && e.data.id === st.round) { best = { id: st.round, b: e.data.best, ok: true }; const n = $('best'); if (n) n.innerHTML = bestText(); } }; } catch (e) { return; } }
   worker.postMessage({ id: st.round, cards: cards(), targets: st.targets, suit: st.suit, mods: st.mystery.mods });
 }
-const bestText = () => best && best.ok && best.b ? `Best with your cards: <b>${esc(best.b.text)}${best.b.text === String(best.b.value) ? '' : ' = ' + best.b.value}</b>, ${away(best.b.distance)}` : 'Working out the best answer with your cards…';
+const bestText = () => best && best.ok && best.b ? `Best with your cards: <b>${sum(best.b)}</b>, ${away(best.b.distance)}` : 'Working out the best answer with your cards…';
 
 // ---------- screens ----------
 function render() {
@@ -570,7 +578,7 @@ function render() {
 function renderGame() {
   const s = st, end = s.phase === 'over', k = keyOf(s) + s.phase;
   if (!$('g-top')) app.innerHTML = '<div id="frame"></div><header class="tapebar"><div id="g-top"></div><div class="ruler"><div class="ticks"></div><i id="needle"></i></div></header><section class="banner" id="g-banner" aria-live="polite"></section><section class="players" id="g-players" aria-label="Players"></section><button class="bar" id="g-bar" data-do="feed"></button><main class="stage" id="stage"></main><section class="deck" id="deck" aria-label="Your cards"></section>';
-  app.className = 'wrap st-' + s.phase;
+  app.className = 'wrap st-' + s.phase + (s.phase === 'reveal' ? ' ' + howWent(s) : '');
   const table = ['bet', 'bet2', 'auction', 'callit'].includes(s.phase), last = feed.filter(f => f.k !== 'round').slice(-1)[0];
   put('g-top', `<div class="topline">${s.solo ? `<span>${puzzleName(s)}</span>` : `<span>Round ${s.round} of ${s.rounds}</span><button class="menu word" data-do="ranks">What wins?</button>`}<button class="menu" data-do="menu" aria-label="Menu">☰</button></div>` +
     (end ? '' : `<div class="target${s.targets && s.targets.length > 1 ? ' twin' : ''}"><span class="lab goal"><small>${s.targets && s.targets.length > 1 ? 'Targets' : 'Target'}</small><span>${s.targets ? s.targets.join(' <span class="or">or</span> ') : '?'}</span></span>${s.solo ? `<span class="mine"><small>Points</small><b class="${s.life <= s.rules.maxLoss ? 'low' : ''}">${s.life}</b></span>` : s.suit ? `<span class="lab tie"><small>Tie-break</small><span class="suit ${s.suit}" role="img" aria-label="${SUIT[s.suit]}">${GLYPH[s.suit]}</span></span>` : '<span></span>'}<span class="lab time"><small id="clockl"></small><span class="clock" id="clock"></span></span></div>
@@ -704,7 +712,7 @@ $('pop').addEventListener('cancel', e => { if (tut) { e.preventDefault(); endTut
 // ---------- playing alone ----------
 const SOLO = { daily: 'Daily puzzles', infinite: 'Infinite mode', plain: 'Infinite mode', climb: 'Climb' }, KIND = { infinite: 'With mystery cards', plain: 'No mystery cards' };
 const isInf = m => m === 'infinite' || m === 'plain';
-const puzzleName = s => 'Puzzle ' + s.round + (s.rounds ? ' of ' + s.rounds : '');
+const puzzleName = s => (s.mode === 'climb' ? `Level ${s.level}, puzzle ` : 'Puzzle ') + s.round + (s.rounds ? ' of ' + s.rounds : '');
 const signed0 = n => n < 0 ? '−' + -n : n ? '+' + n : '0';
 const mmss = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const utcDay = () => new Date().toISOString().slice(0, 10);
@@ -776,13 +784,9 @@ function titlesSheet() {
   openDialog(`<h2>Titles</h2><p>Your best streak: <b>${b}</b></p><ol class="titles">${Ranks.LIST.map((t, i) => `<li class="${b >= t.at ? '' : 'off'}">${Ranks.badge(i, 58, b < t.at)}<b>${t.name}</b><span>${t.at}</span></li>`).join('')}</ol>`);
 }
 function soloBanner() {
-  const s = st, n = s.mode === 'climb' ? s.rules.levels.length : s.rounds, at = s.mode === 'climb' ? s.level : s.round, T = s.phase === 'over' ? SOLO[s.mode] : (s.mode === 'climb' ? `Level ${s.level} of ${n}: ` : '') + { intro: 'new rule', solve: aim(), reveal: 'result' }[s.phase];
-  if (isInf(s.mode) && s.phase !== 'over') return `<div class="lvl">${Ranks.badge(Math.max(0, titleAt(s.cleared)), 44)}<div><b>${titleName(s.cleared)}</b><span>${nextTitle(s.cleared)}</span></div></div><h2>${T[0].toUpperCase() + T.slice(1)}</h2>`;
-  return (n && s.phase !== 'over' ? `<ol class="steps ${n > 5 ? 'many' : ''}" aria-label="${s.mode === 'climb' ? 'Levels' : 'Puzzles'}">${Array.from({ length: n }, (_, i) => `<li class="${i + 1 < at ? 'was' : i + 1 === at ? 'now' : ''}" ${i + 1 === at ? 'aria-current="step"' : ''}>${i + 1}</li>`).join('')}</ol>` : '') + `<h2>${T[0].toUpperCase() + T.slice(1)}</h2>`;
-}
-function soloScore() {
-  const s = st, box = (t, n) => `<div><span class="nm">${t}</span><b>${n}</b></div>`;
-  return s.mode === 'daily' || s.phase === 'over' ? '' : isInf(s.mode) ? box('Your best', Math.max(bestOf(s.mode), s.cleared)) + box('Streak', s.cleared) : box('Cleared', s.cleared);
+  const s = st, n = s.mode === 'climb' ? s.rules.levels.length : s.rounds, at = s.mode === 'climb' ? s.level : s.round, T = s.phase === 'over' ? SOLO[s.mode] : (s.mode === 'climb' ? `Level ${s.level} of ${n}: ` : '') + { intro: 'new rule', solve: aim(), reveal: 'result' }[s.phase], h2 = `<h2 ${s.phase === 'solve' ? 'class="vh"' : ''}>${T[0].toUpperCase() + T.slice(1)}</h2>`, best = Math.max(bestOf(s.mode), s.cleared);
+  if (isInf(s.mode) && s.phase !== 'over') return `<div class="lvl">${Ranks.badge(Math.max(0, titleAt(s.cleared)), 44)}<div><b>${s.cleared ? `Streak of ${s.cleared}` : 'New streak'}${best > s.cleared ? `<i>Best ${best}</i>` : ''}</b><span>${s.cleared ? titleName(s.cleared) + '. ' : ''}${nextTitle(s.cleared)}</span></div></div>${h2}`;
+  return (n && s.phase !== 'over' ? `<ol class="steps ${n > 5 ? 'many' : ''}" aria-label="${s.mode === 'climb' ? 'Levels' : 'Puzzles'}">${Array.from({ length: n }, (_, i) => `<li class="${i + 1 < at ? 'was' : i + 1 === at ? 'now' : ''}" ${i + 1 === at ? 'aria-current="step"' : ''}>${i + 1}</li>`).join('')}</ol>` : '') + h2;
 }
 // While solving: what the answer in hand is worth, next to the one already submitted.
 // How far off, in words that say which way to go.
@@ -823,12 +827,12 @@ function extras() {
 function soloTry() {
   const t = ws.sel == null || ws.op ? null : ws.tiles[ws.sel], val = a => Core.soloPoints(st.rules, a, st.handSize);
   const why = (p, a2) => [p.hit === st.rules.exact ? 'Exact ' + signed0(p.hit) : a2 && a2.distance <= st.rules.near.length ? a2.distance + ' away ' + signed0(p.hit) : '', p.spare ? plural(p.spare / st.rules.spare, 'card') + ' left out ' + signed0(p.spare) : '', p.bonus ? 'bonus card ' + signed0(p.bonus) : ''].filter(Boolean);
-  const box = (name, a, p, note, c) => `<div class="${c}"><span>${name}: ${a.value}</span><b>${signed0(p.total)} <i>${Math.abs(p.total) === 1 ? 'point' : 'points'}</i></b><small>${note}</small></div>`;
+  const box = (name, a, p, note, c) => `<div class="${c}"><span>${name}: ${a.value}</span><b>${offBy(a.value)}</b><small>${note || signed0(p.total) + (Math.abs(p.total) === 1 ? ' point' : ' points')}</small></div>`;
   let now = null, bad = '';
   if (t) { const e = Core.evaluate(t.tree, cards(), st.mystery.mods); bad = Core.finalCheck(e, st.mystery.mods, st.targets) || ''; if (!bad) now = { value: t.value, distance: Core.distance(t.value, st.targets), cards: e.used.length, bonus: e.used.some(c => c.id === st.bonus), text: Core.text(t.tree, cards()) }; }
   const sub = st.sub, a = sub && val(sub), b = now && val(now), same = sub && now && now.text === sub.text, d = a && b ? b.total - a.total : 0, p = same || !b ? a : b, parts = p ? why(p, same || !now ? sub : now) : [];
   if (!sub && !now) return extras() + `<p>${st.rules.near.length ? 'Get as close as you can, with as few cards as you can.' : 'Only an exact answer scores now. Fewer cards still pay more.'}</p>` + (counts() ? `<p>${counts()}</p>` : '') + legend(st.mode, st.rules);
-  return `${extras()}<div class="tries">${sub ? box('Submitted', sub, a, offBy(sub.value), 'sub') : ''}${now && !same ? box('Your number', now, b, !sub ? offBy(now.value) : d > 0 ? plural(d, 'point') + ' better' : d < 0 ? plural(-d, 'point') + ' worse' : 'Same points', !sub ? '' : d > 0 ? 'up' : d < 0 ? 'down' : '') : ''}</div>
+  return `${extras()}<div class="tries words">${sub ? box('Submitted', sub, a, '', 'sub') : ''}${now && !same ? box('Your number', now, b, !sub ? '' : d > 0 ? plural(d, 'point') + ' better' : d < 0 ? plural(-d, 'point') + ' worse' : 'Same points', !sub ? '' : d > 0 ? 'up' : d < 0 ? 'down' : '') : ''}</div>
     <p class="small">${!sub ? (parts.length > 1 ? parts.join(', ') + '. ' : '') + counts() : parts.length > 1 ? parts.join(', ') : same || !now ? 'Lock in ' + sub.value + ', or keep looking for more points.' : '&nbsp;'}</p>${legend(st.mode, st.rules)}`;
 }
 function soloStage() {
@@ -837,10 +841,10 @@ function soloStage() {
   if (s.phase === 'over') return soloOver();
   const u = r.sub, line = (t, n, c = '') => `<li class="${c}"><span>${t}</span><b>${signed0(n)}</b></li>`, up = s.mode === 'climb' && !s.last && s.nextLevel > s.level;
   return `<h2>${!u ? 'No answer' : u.distance ? u.distance + ' away' : 'Exact!'}</h2>
-    ${u ? `<p style="font-size:19px"><b>${esc(u.text)}${u.text === String(u.value) ? '' : ' = ' + u.value}</b></p>${u.auto ? '<p>You didn’t submit, so your nearest number counted.</p>' : ''}<p>${handHtml(s.hand, u.used)}</p>` : `<p>${handHtml(s.hand, [])}</p>`}
+    ${u ? `<p style="font-size:19px"><b>${sum(u, '<br>')}</b></p>${u.auto ? '<p>You didn’t submit, so your nearest number counted.</p>' : ''}<p>${handHtml(s.hand, u.used)}</p>` : `<p>${handHtml(s.hand, [])}</p>`}
     <ul class="sums">${line(!u ? 'No answer' : u.distance ? u.distance + ' away' : 'Exact', r.hit)}${r.spare ? line(plural(s.handSize - u.cards, 'card') + ' left out', r.spare) : ''}${r.bonus ? line('Bonus card', r.bonus) : ''}${line(`Points: ${r.before} → ${r.after}`, r.total, 'sum')}</ul>${isInf(s.mode) && r.before + r.total > s.rules.infinite.most ? `<p class="small">${s.rules.infinite.most} points is the most you can hold.</p>` : ''}
     ${s.life <= 0 ? '<p><b>You’re out of points.</b></p>' : up ? `<p><b>Level ${s.nextLevel} next.</b> ${s.nextPay.near.length ? '' : 'Only exact answers score there. '}${missText(s.nextPay)}</p>${ladder(s.nextPay)}` : ''}
-    <p class="small">${u && r.total >= r.best.points ? 'Nobody could have scored more with those cards.' : `Most you could get: <b>${esc(r.best.text)}${r.best.text === String(r.best.value) ? '' : ' = ' + r.best.value}</b>, ${signed0(r.best.points)} points`}</p>${legend(s.mode, s.rules)}`;
+    <p class="small">${u && r.total >= r.best.points ? 'Nobody could have scored more with those cards.' : `Most you could get: <b>${sum(r.best)}</b>, ${signed0(r.best.points)} points`}</p>${legend(s.mode, s.rules)}`;
 }
 function soloOver() {
   const s = st, m = s.mode, out = s.life <= 0;

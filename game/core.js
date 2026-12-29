@@ -96,6 +96,24 @@
     })(t, null, false);
   }
 
+  // The same sum one step at a time, for people to read. A card or result put in a row gets its own step:
+  // '(3 + 4) & 10' gives ['3 + 4 = 7', '7 then 10 = 710']. A sum with no such step stays on one line.
+  function steps(text) {
+    const T = String(text).match(/\d+|[-+−×÷&()]/g) || [], P = { '+': 1, '−': 1, '×': 2, '÷': 2, '&': 3 }, F = { '+': (a, b) => a + b, '−': (a, b) => a - b, '×': (a, b) => a * b, '÷': (a, b) => a / b, '&': (a, b) => +(String(a) + b) }, out = []; let i = 0;
+    const say = x => { if (!x.n) out.push(x.t + ' = ' + x.v); return x.v; };
+    const atom = () => { if (T[i] === '(') { i++; const x = part(1); i++; return x.n ? x : { ...x, t: '(' + x.t + ')', in: x.t }; } const v = +T[i++]; return { v, t: String(v), n: true }; };
+    const bare = x => x.in ? { ...x, t: x.in } : x;
+    function part(min) {
+      let a = atom();
+      while (i < T.length && P[T[i]] >= min) {
+        const o = T[i++], b = part(P[o] + 1), v = F[o](a.v, b.v);
+        if (o === '&') { const l = say(bare(a)), r = say(bare(b)); out.push(`${l} then ${r} = ${v}`); a = { v, t: String(v), n: true }; } else a = { v, t: `${a.t} ${o} ${b.t}` };
+      }
+      return a;
+    }
+    const x = bare(part(1)); if (!x.n || !out.length) out.push(x.n ? x.t : x.t + ' = ' + x.v); return out;
+  }
+
   // ---------- solver ----------
   // For every set of numbers it works out each value they can make, and the fewest steps.
   // A value is kept in up to four forms: with or without a row (2), with or without a sum (1).
@@ -234,5 +252,5 @@
     return { hit, spare, bonus, total: hit + spare + bonus };
   }
 
-  return { soloPoints, calc, evaluate, finalCheck, combo, COMBO, distance, rankKey, cmp, text, lastCard, best, hint, SIGN };
+  return { soloPoints, calc, evaluate, finalCheck, combo, COMBO, distance, rankKey, cmp, text, steps, lastCard, best, hint, SIGN };
 });

@@ -28,6 +28,9 @@ for (const [hh, t, want, txt, joins, ops] of [['3♠ 4♠ 5♠', O('&', O('*', J
 }
 const row = O('&', O('+', J(0), J(1)), J(2));
 bad('2♠ 5♠ 3♠', row, { noJoin: true }); assert.equal(C.finalCheck(C.evaluate(row, cards('2♠ 5♠ 3♠'), { needJoin: true, needOp: true }), { needJoin: true, needOp: true }), null); assert.equal(C.finalCheck(C.evaluate(row, cards('2♠ 5♠ 3♠'), { ops: '+-' }), { ops: '+-' }), null); n += 2;
+// answers written step by step
+for (const [t, want] of [['265', ['265']], ['53 × 5', ['53 × 5 = 265']], ['2030 ÷ (4 × 4 − 2)', ['2030 ÷ (4 × 4 − 2) = 145']], ['(34 + 30 − 10) & 3', ['34 + 30 − 10 = 54', '54 then 3 = 543']], ['((3 + 4) & 10) × 2', ['3 + 4 = 7', '7 then 10 = 710', '710 × 2 = 1420']], ['(3 + 4) & (5 × 2)', ['3 + 4 = 7', '5 × 2 = 10', '7 then 10 = 710']], ['5 & (3 × 4)', ['3 × 4 = 12', '5 then 12 = 512']]]) { assert.deepEqual(C.steps(t), want); n++; }
+for (let i = 0; i < 1500; i++) { const c = Array.from({ length: 5 }, (_, j) => ({ id: 'c' + j, v: [1, 2, 3, 4, 5, 10, 20, 30][Math.floor(Math.random() * 8)], s: 'S' })), b = C.best(c, [1 + Math.floor(Math.random() * 1500)], 'S', i % 2 ? { minCards: 5 } : {}), t = C.text(b.tree, c), x = C.steps(t), v = String(C.evaluate(b.tree, c, {}).value), z = x[x.length - 1]; assert(z === v || z.endsWith(' = ' + v), t + ' | ' + x); assert(!/&|NaN|undefined/.test(x.join())); n += 2; }
 // the solver finds exactly what trying every possibility finds
 {
   const memo = new Map(), all = c => { const k = c.join(); if (memo.has(k)) return memo.get(k); const s = new Set(); if (c.length === 1) s.add(c[0]); else for (let m = 1; m < (1 << c.length) - 1; m++) for (const x of all(c.filter((_, i) => m >> i & 1))) for (const y of all(c.filter((_, i) => !(m >> i & 1)))) for (const op of '+-*/&') { const r = C.calc(op, x, y); if (!r.err) s.add(r.v); } memo.set(k, s); return s; };

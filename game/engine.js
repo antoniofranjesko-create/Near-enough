@@ -328,7 +328,7 @@ const used = (g, p) => Object.keys(p.lines).filter(k => p.lines[k] === g.round);
 const showRow = (g, p) => p.sub
   ? { id: p.id, hand: holding(g, p), text: p.sub.text, value: p.sub.value, auto: !!p.sub.auto, used: p.sub.used, distance: p.sub.key[0], cards: p.sub.used.length, combo: g.mode === 'points' ? 0 : C.combo(p.sub.used), suited: g.mode === 'points' ? 0 : -p.sub.key[3], secs: g.mode === 'points' && !p.sub.auto ? Math.max(1, Math.round(p.sub.at / 1000)) : undefined, lines: used(g, p) }
   : { id: p.id, none: true, hand: holding(g, p), lines: used(g, p) };
-const sayRow = (g, r, more) => say(g, byId(g, r.id).name + (r.none ? ' has no answer.' : ': ' + r.text + (r.text === String(r.value) ? '' : ' = ' + r.value) + ', ' + (r.distance ? r.distance + ' away' : 'exact') + '. ' + r.cards + (r.cards === 1 ? ' card' : ' cards') + (r.combo ? ', ' + C.COMBO[r.combo].toLowerCase() : '') + '.') + (more || ''), { k: 'show', hand: r.hand, used: r.none ? [] : r.used.map(c => c.id) });
+const sayRow = (g, r, more) => say(g, byId(g, r.id).name + (r.none ? ' has no answer.' : ': ' + C.steps(r.text).join(', ') + ', ' + (r.distance ? r.distance + ' away' : 'exact') + '. ' + r.cards + (r.cards === 1 ? ' card' : ' cards') + (r.combo ? ', ' + C.COMBO[r.combo].toLowerCase() : '') + '.') + (more || ''), { k: 'show', hand: r.hand, used: r.none ? [] : r.used.map(c => c.id) });
 
 // Underdog: is this player in the bottom half (or last) as things stand? Never anyone who shares the lead.
 function boosted(g, p) {
