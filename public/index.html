@@ -173,7 +173,7 @@ p.end{color:var(--H);font-weight:600;margin-top:8px}.btn.end{width:100%;margin-t
 .score-list,.sums,.tally,.board{list-style:none;margin:0;padding:0}
 .score-list li{display:flex;gap:12px;align-items:baseline;padding:5px 0}.score-list b{flex:none;width:38px;font:700 26px/1 var(--num);text-align:right}.score-list+p{margin-top:8px}.score-list+p+p{margin-top:8px}
 .sums{background:#fff;border-radius:10px;padding:4px 14px}.sums li{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:7px 0;font-weight:600}.sums b{font:700 24px/1 var(--num)}.sums .sum{border-top:2px solid var(--ink)}
-.tally li{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}.tally li>span:first-child{font:700 22px/1 var(--num)}.tally li>b{font:700 24px/1 var(--num)}
+.tally li{display:grid;grid-template-columns:26px 1fr auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}.tally li>span:first-child{font:700 22px/1 var(--num)}.sol li{align-items:start!important;padding:12px 0!important}.sol p{margin:0 0 5px;line-height:1.35}.sol p:first-child{display:flex;align-items:baseline;gap:10px}.sol .n,.sol .g{font:700 26px/1 var(--num)}.sol .g{margin-left:auto}.sol li>span:first-child{color:var(--soft);line-height:26px!important}.tally li>b{font:700 24px/1 var(--num)}
 .board li{display:flex;align-items:center;gap:8px;background:#fff;border-radius:10px;padding:7px 12px;margin-bottom:6px;min-height:46px;border:2px solid transparent;font-weight:600}.board .who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.board .t{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}.board b{font:700 28px/1 var(--num);min-width:36px;text-align:right}.board .you{border-color:var(--ink);background:var(--tape2)}.board .gap{background:none;justify-content:center;min-height:0;padding:0}
 /* points */
 .pts{display:flex;gap:6px}.pts span{flex:1;background:var(--paper);border-radius:8px;text-align:center;padding:6px 2px;font-size:14px;font-weight:600}.pts b{display:block;font:700 28px/1 var(--num)}
@@ -716,7 +716,7 @@ const puzzleName = s => (s.mode === 'climb' ? `Level ${s.level}, puzzle ` : 'Puz
 const signed0 = n => n < 0 ? '−' + -n : n ? '+' + n : '0';
 const mmss = ms => { const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const utcDay = () => new Date().toISOString().slice(0, 10);
-const inHours = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60 ? m % 60 + ' min' : ''); };
+const inHours = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); };
 const readJson = k => { try { return JSON.parse(store.get(k)); } catch (e) { return null; } };
 const knowsHow = () => store.get('ne_tut_make') || tutSeen('points') || tutSeen('betting');
 // The answers so far stay on this device, so a server restart loses nothing.
@@ -846,13 +846,16 @@ function soloStage() {
     ${s.life <= 0 ? '<p><b>You’re out of points.</b></p>' : up ? `<p><b>Level ${s.nextLevel} next.</b> ${s.nextPay.near.length ? '' : 'Only exact answers score there. '}${missText(s.nextPay)}</p>${ladder(s.nextPay)}` : ''}
     <p class="small">${u && r.total >= r.best.points ? 'Nobody could have scored more with those cards.' : `Most you could get: <b>${sum(r.best)}</b>, ${signed0(r.best.points)} points`}</p>${legend(s.mode, s.rules)}`;
 }
+// One exact answer for each daily puzzle, next to what the player did (when that is known).
+const answerList = (list, rows) => `<ol class="tally sol">${list.map(a => { const x = rows && rows.find(r => r.i === a.i), exact = x && x.text && !x.distance; return `<li><span>${a.i}</span><div><p><b class="n">${a.targets.join(' or ')}</b>${a.card ? `<span>${esc(a.card)}</span>` : ''}${x ? `<b class="g">${signed0(x.total)}</b>` : ''}</p><p class="h">${handHtml(a.hand, a.used)}</p>${rows ? `<p>${x ? x.text ? `You: ${sum(x)}${exact ? '' : ', ' + away(x.distance)}` : 'You: no answer' : 'You didn’t get to this one'}</p>` : ''}${x && x.text === a.text ? '<p><b>That’s the solution, with the fewest cards.</b></p>' : `<p>${exact ? 'Another way' : 'Solution'}: <b>${sum(a)}</b></p>`}</div></li>`; }).join('')}</ol>`;
+socket.on('answers', d => { if (d.none) return toast('Finish today’s puzzles first.'); openDialog(`<h2>${d.which === 'yesterday' ? 'Yesterday’s' : 'Today’s'} solutions</h2><p>One way to hit each target exactly, with as few cards as possible.</p>${answerList(d.list)}`); });
 function soloOver() {
   const s = st, m = s.mode, out = s.life <= 0;
   if (standFor !== s.seed) { standFor = s.seed; stand = null; boardTab = m; askBoard(); }   // how this compares with everyone else
   const head = { daily: out ? 'Out on puzzle ' + s.round : plural(s.life, 'point'), climb: 'Level ' + s.level }[m] || 'Streak of ' + s.cleared;
   const sub = { daily: (out ? 'You ran out of points.' : 'You finished all 5.') + ' New puzzles in ' + inHours(s.next) + '.', climb: `You cleared ${plural(s.cleared, 'puzzle')}.` }[m] || `You ran out of points on puzzle ${s.round}. ${s.cleared >= bestOf(m) && s.cleared ? 'That’s your best streak.' : `Your best is ${bestOf(m)}.`}`;
   return `${isInf(m) && s.cleared ? `<div class="newtitle">${Ranks.badge(titleAt(s.cleared), 150)}<b>${titleName(s.cleared)}</b></div>` : ''}<h2 style="font-size:44px">${head}</h2><p>${sub}</p>${stand ? standing(stand, m) : ''}
-    <ol class="tally">${s.rows.slice(-10).map(x => `<li><span>${x.i}</span><span><b>${x.targets.join(' or ')}</b>${x.card ? ' · ' + esc(x.card) : ''}<br>${x.text ? esc(x.text) + ', ' + away(x.distance) : 'No answer'}</span><b>${signed0(x.total)}</b></li>`).join('')}</ol>
+    ${s.answers ? `<h3>Your answers and the solutions</h3>${answerList(s.answers, s.rows)}` : `<ol class="tally">${s.rows.slice(-10).map(x => `<li><span>${x.i}</span><span><b>${x.targets.join(' or ')}</b>${x.card ? ' · ' + esc(x.card) : ''}<br>${x.text ? esc(x.text) + ', ' + away(x.distance) : 'No answer'}</span><b>${signed0(x.total)}</b></li>`).join('')}</ol>`}
     <div class="acts"><button class="btn go" data-do="boards" data-tab="${m}">Leaderboard</button>${m === 'daily' ? '' : `<button class="btn tape" data-do="again1" data-solo="${m}">Play again</button>`}<button class="btn" data-do="home">Home</button></div>`;
 }
 // ---------- another phone ----------
@@ -886,7 +889,7 @@ function boardScreen() {
     ${isInf(k) ? `<div class="seg" role="group" aria-label="Which version">${['infinite', 'plain'].map(x => `<button class="btn ${k === x ? 'on' : ''}" data-tab="${x}" aria-pressed="${k === x}">${KIND[x].replace('With m', 'M')}</button>`).join('')}</div>` : ''}
     <p class="small">${about} If players are level, the quicker one is ahead.${b && k === 'daily' ? ' New puzzles in ' + inHours(b.next) + '.' : ''}</p>
     ${standing(b, k)}${!b ? '<p>Loading…</p>' : !b.rows.length ? `<p>${none}</p>` : `<ol class="board">${b.rows.map((r, i) => `${i && r.you && i === b.rows.length - 1 && r.place > b.rows[i - 1].place + 1 && b.total > i + 1 ? '<li class="gap" aria-hidden="true">…</li>' : ''}<li class="${r.you ? 'you' : ''}"><span class="place">${r.place}</span><span class="who">${esc(r.name)}${r.you ? ' (you)' : ''}</span><span class="t">${extra(r)}</span><b>${k === 'climb' || isInf(k) ? r.cleared : r.score}</b></li>`).join('')}</ol><p class="small">${plural(b.total, 'player')}</p>`}
-    ${k === 'daily' && !dailyDone() ? '<button class="btn tape" data-do="daily2">Play today’s puzzles</button>' : ''}<button class="btn" data-do="home">Home</button></main>`;
+    ${k === 'yesterday' || k === 'daily' && dailyDone() ? '<button class="btn" data-do="answers">See the solutions</button>' : ''}${k === 'daily' && !dailyDone() ? '<button class="btn tape" data-do="daily2">Play today’s puzzles</button>' : ''}<button class="btn" data-do="home">Home</button></main>`;
 }
 
 function drawClock() {
@@ -933,6 +936,7 @@ const DO = {
   phone() { socket.emit('code', { token }); }, async copycode(b) { try { await navigator.clipboard.writeText(b.dataset.code); b.textContent = 'Copied'; } catch (e) { b.textContent = 'Hold the code to copy'; } }, usecode() { const c = $('savecode').value; if (!c.trim()) return $('savecode').focus(); socket.emit('useCode', { code: c }); },
   climb() { const name = nameNow(); if (!name) return; const go = () => soloSheet('climb'); knowsHow() ? go() : firstTry(go); },
   gosolo(b) { $('dlg').close(); goAlone(b.dataset.solo); },
+  answers() { socket.emit('answers', { which: boardTab, token }); },
   boards(b) { board = null; boardTab = b && b.dataset.tab || 'daily'; screen = 'board'; if ($('dlg').open) $('dlg').close(); askBoard(); render(); window.scrollTo(0, 0); },
   home() { if (st && st.solo) socket.emit('leave'); else { screen = 'home'; render(); } },
   stop() { if ($('dlg').open) $('dlg').close(); act('stop'); }, again1(b) { goAlone(b.dataset.solo); },

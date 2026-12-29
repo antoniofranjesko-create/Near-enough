@@ -172,6 +172,12 @@ function runScore(run) {
 function keepRun(run) { const r = { v: 3, born: run.born, seed: run.seed, log: run.log, name: run.name, cleared: run.cleared, life: run.life, over: !!run.last, stop: !!run.stopped }; run.keeping = Promise.resolve(run.keeping).then(() => boards.saveRun(run.mode, run.token, r)); }
 function runRecord(run) {   // in infinite mode the best streak so far counts, even while it goes on
   run.saved = boards.add(boardOf(run), run.token, { name: run.name, score: run.life, cleared: run.cleared, ms: S.isInfinite(run.seed) ? run.clearedMs : run.ms }).catch(e => console.error(e)); }
+// How every puzzle of a day could be solved exactly, with as few cards as possible. Only for a day that is over, or a player who has finished it.
+const solved = new Map();
+function answers(seed) {
+  if (!solved.has(seed)) { if (solved.size > 4) solved.clear(); solved.set(seed, Array.from({ length: S.R.dailyPuzzles }, (_, j) => { const p = S.puzzle(seed, j + 1), b = C.best(p.hand, p.targets, p.suit, p.card.mods); return { i: j + 1, targets: p.targets, card: p.card.id === 'plain' ? '' : p.card.name, hand: p.hand, used: C.evaluate(b.tree, p.hand, p.card.mods).used.map(c => c.id), text: C.text(b.tree, p.hand) }; })); }
+  return solved.get(seed);
+}
 function runView(run) {
   const p = run.p, hidden = run.phase === 'intro', c = p.card;
   return {
@@ -179,7 +185,7 @@ function runView(run) {
     you: 'me', players: [{ id: 'me', name: run.name, chips: run.life, online: true }], order: ['me'], life: run.life, start: S.start(run.seed), born: run.born, cleared: run.cleared, ms: run.ms, rules: { ...S.R, ...S.pay(run.seed, run.i) }, nextPay: S.pay(run.seed, run.i + 1), bonus: hidden ? null : p.bonus, level: S.level(run.seed, run.i), nextLevel: S.level(run.seed, run.i + 1), stopped: !!run.stopped,
     mystery: { id: c.id, name: c.name, rule: c.rule, mods: c.mods }, targets: hidden ? null : p.targets, suit: hidden ? null : p.suit, hand: hidden ? [] : p.hand, handSize: S.HAND, shared: null,
     left: run.phase === 'solve' ? Math.max(0, run.deadline - Date.now()) : null, total: run.phase === 'solve' ? run.total : null, lines: !S.LINES(run.seed).length ? null : Object.fromEntries(S.LINES(run.seed).map(k => [k, run.lines[k] || 0])), solver: true, done: false, ready: false, feedAt: 0, feed: [],
-    sub: run.sub && { text: run.sub.text, value: run.sub.value, distance: run.sub.distance, cards: run.sub.cards, bonus: run.sub.bonus }, result: run.result, rows: run.phase === 'over' ? run.rows : null,
+    sub: run.sub && { text: run.sub.text, value: run.sub.value, distance: run.sub.distance, cards: run.sub.cards, bonus: run.sub.bonus }, result: run.result, rows: run.phase === 'over' ? run.rows : null, answers: run.phase === 'over' && run.mode === 'daily' ? answers(run.seed) : null,
     log: run.phase === 'reveal' || run.phase === 'over' ? run.log : null, next: S.untilTomorrow(),
   };
 }
@@ -247,6 +253,11 @@ io.on('connection', socket => {
     if (++mine > 10 || tries.length >= 60) return socket.emit('coded', { error: 'Too many tries. Wait a minute, then reload the page.' }); tries.push(now);
     let token = null; try { token = await boards.tokenFor(code); } catch (e) { return socket.emit('coded', { error: 'Can’t reach the saved games right now. Try again soon.' }); }
     socket.emit('coded', token ? { token } : { error: 'No player has that code. Check it and try again.' });
+  });
+  on('answers', async d => {
+    const token = tokenOf(d); if (!token) return; const y = d.which === 'yesterday', seed = 'daily:' + S.today(Date.now() - (y ? 86400000 : 0)), r = runs.get('daily:' + token);
+    if (!y && !(r && r.seed === seed && r.last) && !await boards.get(seed, token)) return socket.emit('answers', { none: true });
+    socket.emit('answers', { which: y ? 'yesterday' : 'daily', list: answers(seed) });
   });
   on('board', async d => {
     const token = tokenOf(d), day = S.today(d.which === 'yesterday' ? Date.now() - 86400000 : Date.now()), which = ['yesterday', ...MODES].includes(d.which) ? d.which : 'daily';
